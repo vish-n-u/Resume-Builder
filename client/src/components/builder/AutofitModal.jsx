@@ -1,21 +1,54 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { XIcon, LoaderCircleIcon, SparklesIcon, AlertTriangleIcon, ArrowRightIcon, PencilIcon } from 'lucide-react'
+import { XIcon, LoaderCircleIcon } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { usePostHog } from 'posthog-js/react'
 import api from '../../configs/api'
 import { computeJobMatch } from '../../utils/jdMatch'
-import { applyAutofit } from '../../utils/autofit'
+import { applyAutofit, stripMarkers } from '../../utils/autofit'
 
-// Experimental: one click finds the user's closest real experience for each missing job keyword
-// and suggests rewrites. Every suggestion is shown before/after; the user keeps or skips each one,
-// and picks the honest "reframe" or the stronger "claim" version.
+// Experimental "Auto-fit to this job" panel. The AI maps each missing job keyword to the user's
+// closest real experience. Changes come in two groups:
+//   true  — only uses what's already on the resume
+//   claim — mentions a tool/skill the user hasn't listed (needs "I can talk about this if asked")
+// Every change has an Add / Don't add switch (all on by default), shows only the added words
+// highlighted, and can be edited. Applied changes go into the resume and autosave.
+
+// Renders a sentence with [[added words]] highlighted
+const Marked = ({ text, tone }) => {
+  const parts = String(text || '').split(/(\[\[.+?\]\])/g)
+  return parts.map((part, i) => part.startsWith('[[') && part.endsWith(']]')
+    ? <mark key={i} className={`rounded px-1 font-semibold ${tone === 'claim' ? 'bg-amber-200 text-amber-900' : 'bg-green-200 text-green-900'}`}>{part.slice(2, -2)}</mark>
+    : <React.Fragment key={i}>{part}</React.Fragment>)
+}
+
+// Just the part of a long sentence around the highlighted words, e.g. "…on [[BullMQ]] + Redis queues."
+const snippet = (text) => {
+  const t = String(text || '')
+  const open = t.indexOf('[['), close = t.indexOf(']]', open)
+  if (open < 0 || close < 0 || t.length <= 90) return t
+  const from = Math.max(0, t.lastIndexOf(' ', Math.max(0, open - 40)))
+  const toSpace = t.indexOf(' ', Math.min(t.length, close + 32))
+  const to = toSpace < 0 ? t.length : toSpace
+  return `${from > 0 ? '…' : ''}${t.slice(from, to).trim()}${to < t.length ? '…' : ''}`
+}
+
+const Switch = ({ on, tone, label, onChange }) => (
+  <button type='button' role='switch' aria-checked={on} aria-label={label} onClick={onChange}
+    className='flex items-center gap-2 text-sm font-medium text-gray-700 whitespace-nowrap shrink-0'>
+    <span className={`relative w-10 h-6 rounded-full transition-colors ${on ? (tone === 'claim' ? 'bg-yellow-500' : 'bg-green-600') : 'bg-gray-300'}`}>
+      <span className={`absolute top-[3px] size-[18px] rounded-full bg-white shadow transition-all ${on ? 'left-[19px]' : 'left-[3px]'}`} />
+    </span>
+    {on ? 'Add' : "Don't add"}
+  </button>
+)
+
 const AutofitModal = ({ resumeId, token, missingKeywords, analysisKeywords, resumeData, profileData, setResumeData, onClose }) => {
   const posthog = usePostHog()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [suggestions, setSuggestions] = useState([])
   const [skipped, setSkipped] = useState([])
-  const [choices, setChoices] = useState({}) // id -> { keep, variant: 'reframe' | 'claim' | 'edit', edited }
+  const [state, setState] = useState({}) // id -> { on, useStronger, showOrig, editing, edited }
   const [acknowledged, setAcknowledged] = useState(false)
 
   useEffect(() => {
@@ -24,9 +57,10 @@ const AutofitModal = ({ resumeId, token, missingKeywords, analysisKeywords, resu
     api.post('/api/ai/autofit', { resumeId, keywords: missingKeywords.map(k => ({ term: k.term, importance: k.importance })) }, { headers: { Authorization: token } })
       .then(({ data }) => {
         if (cancelled) return
-        setSuggestions(data.suggestions || [])
+        const list = data.suggestions || []
+        setSuggestions(list)
         setSkipped(data.skipped || [])
-        setChoices(Object.fromEntries((data.suggestions || []).map(s => [s.id, { keep: true, variant: s.reframe ? 'reframe' : 'claim', edited: '' }])))
+        setState(Object.fromEntries(list.map(s => [s.id, { on: true, useStronger: false, showOrig: false, editing: false, edited: '' }])))
       })
       .catch(err => { if (!cancelled) setError(err?.response?.data?.message || "Couldn't build suggestions right now.") })
       .finally(() => { if (!cancelled) setLoading(false) })
@@ -39,136 +73,180 @@ const AutofitModal = ({ resumeId, token, missingKeywords, analysisKeywords, resu
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const textFor = (s) => {
-    const c = choices[s.id]
-    if (!c) return ''
-    if (c.variant === 'edit') return c.edited
-    return c.variant === 'reframe' ? s.reframe : s.claim
+  const update = (id, patch) => setState(prev => ({ ...prev, [id]: { ...prev[id], ...patch } }))
+
+  // The sentence (or skill name) that would go into the resume for a suggestion
+  const shownText = (s) => (state[s.id]?.useStronger && s.stronger ? s.stronger : s.text)
+  const resumeText = (s) => {
+    const st = state[s.id] || {}
+    if ((st.edited || '').trim()) return st.edited
+    return s.section === 'skills' ? s.skill : shownText(s)
   }
+  // A change counts as a claim if it's in the claim group, or the user picked the stronger wording
+  const isClaim = (s) => s.kind === 'claim' || (state[s.id]?.useStronger && !!s.stronger)
 
-  const picks = suggestions.filter(s => choices[s.id]?.keep).map(s => ({ suggestion: s, text: textFor(s) }))
-  const claims = picks.filter(p => choices[p.suggestion.id].variant === 'claim')
+  const scoreOf = (data) => computeJobMatch(analysisKeywords, data, profileData).score
+  const current = useMemo(() => scoreOf(resumeData), [resumeData, profileData, analysisKeywords])
+  const pointsFor = useMemo(() => Object.fromEntries(suggestions.map(s =>
+    [s.id, Math.max(0, scoreOf(applyAutofit(resumeData, [{ suggestion: s, text: s.section === 'skills' ? s.skill : s.text }]).data) - current)])),
+  [suggestions, resumeData, current])
 
-  const scores = useMemo(() => {
-    const now = computeJobMatch(analysisKeywords, resumeData, profileData).score
-    const after = computeJobMatch(analysisKeywords, applyAutofit(resumeData, picks).data, profileData).score
-    return { now, after }
-  }, [choices, suggestions, resumeData, profileData, analysisKeywords])
-
-  const setChoice = (id, patch) => setChoices(prev => ({ ...prev, [id]: { ...prev[id], ...patch } }))
+  const picks = suggestions.filter(s => state[s.id]?.on).map(s => ({ suggestion: s, text: resumeText(s) }))
+  const projected = useMemo(() => scoreOf(applyAutofit(resumeData, picks).data), [state, suggestions, resumeData])
+  const claimsOn = suggestions.filter(s => state[s.id]?.on && isClaim(s))
+  const claimNames = [...new Set(claimsOn.flatMap(s => s.keywords))]
 
   const apply = () => {
     const { data, applied, outdated } = applyAutofit(resumeData, picks)
     setResumeData(data)
     posthog?.capture('autofit_applied', {
-      kept: applied.length,
-      claims: applied.filter(p => choices[p.suggestion.id].variant === 'claim').length,
-      reframes: applied.filter(p => choices[p.suggestion.id].variant === 'reframe').length,
-      edited: applied.filter(p => choices[p.suggestion.id].variant === 'edit').length,
       offered: suggestions.length,
-      score_before: scores.now,
+      added: applied.length,
+      true_added: applied.filter(p => !isClaim(p.suggestion)).length,
+      claims_added: applied.filter(p => isClaim(p.suggestion)).length,
+      stronger_used: applied.filter(p => state[p.suggestion.id]?.useStronger).length,
+      edited: applied.filter(p => (state[p.suggestion.id]?.edited || '').trim()).length,
+      score_before: current,
+      score_after: projected,
     })
-    toast.success(`Added ${applied.length} change${applied.length === 1 ? '' : 's'}.${outdated.length ? ` ${outdated.length} skipped because you edited those lines.` : ''}`)
+    toast.success(`Added ${applied.length} change${applied.length === 1 ? '' : 's'}. Score is now ${scoreOf(data)}%.${outdated.length ? ` ${outdated.length} skipped because you edited those lines.` : ''}`)
     onClose()
   }
 
-  const canApply = picks.length > 0 && picks.every(p => p.text?.trim()) && (claims.length === 0 || acknowledged)
+  const canApply = picks.length > 0 && picks.every(p => stripMarkers(p.text).trim()) && (claimsOn.length === 0 || acknowledged)
+  const applyLabel = !picks.length ? 'Turn on at least one change'
+    : (claimsOn.length && !acknowledged) ? 'Tick the box above to add new claims'
+    : `Add ${picks.length} change${picks.length === 1 ? '' : 's'} · ${projected}%`
+
+  // Rendered with a plain function call (not as a component) so the edit box keeps focus while typing
+  const renderCard = (s) => {
+    const st = state[s.id] || {}
+    const edited = st.edited || ''
+    const tone = s.kind
+    return (
+      <div key={s.id} className={`border rounded-xl px-3.5 py-3 mb-2.5 ${st.on ? 'bg-white border-gray-200' : 'bg-gray-50 border-gray-200'}`}>
+        <div className='flex items-start gap-3'>
+          <p className='flex-1 text-xs text-gray-500 pt-1'>Goes in: <b className='text-gray-800 font-semibold'>{s.where}</b>{pointsFor[s.id] ? ` · +${pointsFor[s.id]} points` : ''}</p>
+          <Switch on={!!st.on} tone={tone} label={`Add ${s.keywords.join(', ')}`} onChange={() => update(s.id, { on: !st.on })} />
+        </div>
+
+        {st.editing ? (
+          <textarea value={edited} onChange={e => update(s.id, { edited: e.target.value })} rows={3} autoFocus
+            className='mt-2 w-full text-[15px] border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-yellow-500' />
+        ) : (
+          <p className={`mt-1.5 text-[15px] ${st.on ? 'text-gray-900' : 'text-gray-400'}`}>
+            {edited.trim() ? edited : <Marked text={shownText(s)} tone={isClaim(s) ? 'claim' : 'true'} />}
+          </p>
+        )}
+        {s.section === 'skills' && s.reason && !st.editing && <p className='text-xs text-gray-500 mt-0.5'>{s.reason}</p>}
+
+        {s.stronger && st.on && !st.editing && !edited.trim() && (
+          <div className='mt-2 text-[13px] bg-amber-50 border border-dashed border-amber-300 rounded-lg px-3 py-2'>
+            {st.useStronger ? (
+              <>Using the stronger wording, which says you used {s.keywords.join(', ')} directly.{' '}
+                <button onClick={() => update(s.id, { useStronger: false })} className='underline underline-offset-2 text-gray-600 hover:text-gray-900'>Go back to the true version</button></>
+            ) : (
+              <>Stronger option: <Marked text={snippet(s.stronger)} tone='claim' /> <span className='text-gray-500'>(says you used {s.keywords.join(', ')} directly)</span>{' '}
+                <button onClick={() => update(s.id, { useStronger: true })} className='underline underline-offset-2 text-gray-600 hover:text-gray-900'>Use this</button></>
+            )}
+          </div>
+        )}
+
+        <div className='flex flex-wrap gap-x-4 gap-y-1 mt-1.5 text-[13px]'>
+          {s.before && (
+            <button onClick={() => update(s.id, { showOrig: !st.showOrig })} className='underline underline-offset-2 text-gray-500 hover:text-gray-900'>
+              {st.showOrig ? 'Hide original' : 'See original'}
+            </button>
+          )}
+          <button onClick={() => update(s.id, { editing: !st.editing, edited: st.editing ? st.edited : (st.edited || stripMarkers(resumeText(s))) })}
+            className='underline underline-offset-2 text-gray-500 hover:text-gray-900'>
+            {st.editing ? 'Done editing' : 'Edit wording'}
+          </button>
+        </div>
+        {st.showOrig && s.before && <p className='mt-1.5 text-[13px] text-gray-500 bg-gray-50 rounded-lg px-3 py-1.5'><b className='font-semibold'>Before:</b> {s.before}</p>}
+      </div>
+    )
+  }
+
+  const trueList = suggestions.filter(s => s.kind === 'true')
+  const claimList = suggestions.filter(s => s.kind === 'claim')
 
   return (
     <div className='fixed inset-0 z-50 flex justify-end' role='dialog' aria-modal='true' aria-labelledby='autofit-title'>
       <div className='absolute inset-0 bg-black/40' onClick={onClose} />
       <div className='relative h-full w-full max-w-xl bg-white shadow-2xl flex flex-col'>
-        <div className='px-5 py-4 border-b border-gray-200 flex items-start gap-3'>
-          <SparklesIcon className='size-6 text-amber-500 shrink-0 mt-0.5' />
-          <div className='flex-1 min-w-0'>
-            <h2 id='autofit-title' className='text-lg font-bold text-gray-900'>Auto-fit to this job <span className='ml-1 align-middle text-[10px] font-semibold uppercase tracking-wide bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded'>Beta</span></h2>
-            <p className='text-sm text-gray-600'>
-              {loading ? 'Matching the missing keywords to your closest experience…' : suggestions.length
-                ? <>Score <b>{scores.now}%</b> <ArrowRightIcon className='inline size-3.5' /> <b className='text-green-700'>{scores.after}%</b> with the changes you keep</>
-                : 'No changes to suggest.'}
-            </p>
+        <div className='px-5 py-4 border-b border-gray-200'>
+          <div className='flex items-start gap-3'>
+            <h2 id='autofit-title' className='flex-1 text-xl font-bold text-gray-900 leading-tight'>
+              Add the job's keywords to your resume
+              <span className='ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded'>Beta</span>
+            </h2>
+            <button onClick={onClose} aria-label='Close' className='p-2 -m-2 rounded-lg hover:bg-gray-100'><XIcon className='size-5 text-gray-500' /></button>
           </div>
-          <button onClick={onClose} aria-label='Close' className='p-2 rounded-lg hover:bg-gray-100'><XIcon className='size-5 text-gray-500' /></button>
-        </div>
-
-        <div className='flex-1 overflow-y-auto px-5 py-4 space-y-3'>
-          {loading && <div className='flex justify-center py-16'><LoaderCircleIcon className='size-8 animate-spin text-amber-600' /></div>}
-          {error && <p className='text-sm text-red-600'>{error}</p>}
-
-          {!loading && !error && suggestions.length > 0 && (
-            <p className='text-xs text-gray-500'>
-              <b className='text-green-700'>Reframe</b> keeps it true while adding the keyword. <b className='text-amber-700'>Claim</b> states it as something you did. It matches strongly, but you may be asked about it.
-            </p>
-          )}
-
-          {suggestions.map(s => {
-            const c = choices[s.id] || {}
-            const isClaim = c.variant === 'claim'
-            return (
-              <div key={s.id} className={`border rounded-xl p-3 ${!c.keep ? 'border-gray-200 opacity-60' : isClaim ? 'border-amber-300 bg-amber-50/50' : 'border-green-200 bg-green-50/40'}`}>
-                <div className='flex items-start gap-2'>
-                  <div className='flex-1 min-w-0'>
-                    <div className='flex flex-wrap gap-1 mb-1'>
-                      {s.keywords.map(k => <span key={k} className='text-xs font-semibold bg-white border border-gray-200 rounded-full px-2 py-0.5'>{k}</span>)}
-                    </div>
-                    <p className='text-xs text-gray-500'>{s.section === 'skills' ? 'Skills list' : `${s.where} · ${s.action === 'add' ? 'new bullet' : 'rewrites a bullet'}`}</p>
-                    {s.reason && <p className='text-xs text-gray-600 mt-0.5'>{s.reason}</p>}
-                  </div>
-                  <label className='flex items-center gap-1.5 text-sm font-medium text-gray-700 cursor-pointer shrink-0'>
-                    <input type='checkbox' checked={!!c.keep} onChange={e => setChoice(s.id, { keep: e.target.checked })} className='size-4 accent-amber-600' /> Keep
-                  </label>
-                </div>
-
-                {s.before && <p className='mt-2 text-sm text-gray-500 line-through decoration-gray-400'>{s.before}</p>}
-
-                {c.variant === 'edit' ? (
-                  <textarea value={c.edited} onChange={e => setChoice(s.id, { edited: e.target.value })} rows={2}
-                    className='mt-2 w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-yellow-500' />
-                ) : (
-                  <p className='mt-2 text-sm text-gray-900'>{textFor(s)}</p>
-                )}
-
-                {c.keep && (
-                  <div className='mt-2 flex flex-wrap gap-1.5'>
-                    {s.reframe && (
-                      <button onClick={() => setChoice(s.id, { variant: 'reframe' })} className={`text-xs px-2.5 py-1 rounded-lg border ${c.variant === 'reframe' ? 'bg-green-600 border-green-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`}>Reframe (true)</button>
-                    )}
-                    <button onClick={() => setChoice(s.id, { variant: 'claim' })} className={`text-xs px-2.5 py-1 rounded-lg border ${c.variant === 'claim' ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-gray-300 text-gray-700'}`}>Claim it</button>
-                    <button onClick={() => setChoice(s.id, { variant: 'edit', edited: c.edited || textFor(s) })} className={`text-xs px-2.5 py-1 rounded-lg border flex items-center gap-1 ${c.variant === 'edit' ? 'bg-gray-800 border-gray-800 text-white' : 'bg-white border-gray-300 text-gray-700'}`}><PencilIcon className='size-3' /> Edit</button>
-                  </div>
-                )}
+          {!loading && suggestions.length > 0 && (
+            <div className='flex items-center gap-3 mt-3' aria-live='polite'>
+              <div className='relative flex-1 h-2.5 bg-gray-200 rounded-full overflow-hidden' aria-hidden='true'>
+                <div className='absolute inset-y-0 left-0 bg-green-500/40 rounded-full transition-all duration-300' style={{ width: `${projected}%` }} />
+                <div className='absolute inset-y-0 left-0 bg-slate-400 rounded-full' style={{ width: `${current}%` }} />
               </div>
-            )
-          })}
-
-          {skipped.length > 0 && (
-            <div className='pt-2'>
-              <p className='text-xs font-semibold text-gray-700 mb-1'>Not added: nothing related in your resume</p>
-              <ul className='text-xs text-gray-500 space-y-0.5'>
-                {skipped.map(k => <li key={k.keyword}><b className='text-gray-700'>{k.keyword}</b>{k.reason ? `: ${k.reason}` : ''}</li>)}
-              </ul>
+              <span className='text-sm whitespace-nowrap text-gray-600'>{current}% → <b className='text-lg text-gray-900'>{projected}%</b></span>
             </div>
           )}
         </div>
 
+        <div className='flex-1 overflow-y-auto px-5 py-4'>
+          {loading && (
+            <div className='flex flex-col items-center gap-3 py-16 text-sm text-gray-500'>
+              <LoaderCircleIcon className='size-8 animate-spin text-amber-600' />
+              Finding where the job's keywords fit your experience…
+            </div>
+          )}
+          {error && <p className='text-sm text-red-600'>{error}</p>}
+          {!loading && !error && !suggestions.length && <p className='text-sm text-gray-600'>We couldn't find a natural place for the missing keywords in this resume.</p>}
+
+          {trueList.length > 0 && (
+            <section className='mb-6'>
+              <h3 className='text-base font-semibold text-gray-900'>✅ True to your experience</h3>
+              <p className='text-sm text-gray-500 mb-2.5'>These only use what's already on your resume.</p>
+              {trueList.map(renderCard)}
+            </section>
+          )}
+
+          {claimList.length > 0 && (
+            <section className='mb-6'>
+              <h3 className='text-base font-semibold text-gray-900'>⚠️ Says you've used something new</h3>
+              <p className='text-sm text-gray-500 mb-2.5'>These mention tools that aren't on your resume yet. Only keep what you can talk about in an interview.</p>
+              {claimList.map(renderCard)}
+            </section>
+          )}
+
+          {claimNames.length > 0 && (
+            <div className='mb-6 border border-yellow-300 bg-yellow-50 rounded-xl px-3.5 py-3 text-sm text-yellow-900'>
+              You're adding <b>{claimNames.join(', ')}</b>, which {claimNames.length > 1 ? "aren't" : "isn't"} on your resume today. Recruiters may ask about {claimNames.length > 1 ? 'them' : 'it'}.
+              <label className='flex items-start gap-2 mt-2 font-semibold cursor-pointer'>
+                <input type='checkbox' checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} className='size-4 mt-0.5 accent-yellow-600' />
+                I can talk about this if asked
+              </label>
+            </div>
+          )}
+
+          {!loading && skipped.length > 0 && (
+            <section>
+              <h3 className='text-base font-semibold text-gray-900 mb-1'>Not added</h3>
+              <ul className='text-sm text-gray-500 space-y-1 list-disc pl-5'>
+                {skipped.map(k => <li key={k.keyword}><b className='text-gray-700'>{k.keyword}</b>{k.reason ? `: ${k.reason}` : ''}</li>)}
+              </ul>
+            </section>
+          )}
+        </div>
+
         {!loading && suggestions.length > 0 && (
-          <div className='border-t border-gray-200 px-5 py-4 space-y-3'>
-            {claims.length > 0 && (
-              <div className='flex gap-2 bg-amber-50 border border-amber-300 rounded-lg p-3 text-sm text-amber-900'>
-                <AlertTriangleIcon className='size-5 shrink-0 text-amber-600' />
-                <div>
-                  <p><b>{claims.length} change{claims.length === 1 ? '' : 's'} claim{claims.length === 1 ? 's' : ''} experience that isn't in your profile</b> ({claims.flatMap(p => p.suggestion.keywords).join(', ')}). Recruiters may ask about it in interviews. You're responsible for what you send.</p>
-                  <label className='flex items-start gap-2 mt-2 font-medium cursor-pointer'>
-                    <input type='checkbox' checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} className='size-4 mt-0.5 accent-amber-600' />
-                    I understand and I'll check these lines before sending
-                  </label>
-                </div>
-              </div>
-            )}
+          <div className='border-t border-gray-200 px-5 py-4'>
             <button onClick={apply} disabled={!canApply}
-              className='w-full py-3 rounded-lg font-semibold text-white bg-gradient-to-r from-yellow-500 to-amber-600 disabled:opacity-40 disabled:cursor-not-allowed'>
-              {picks.length ? `Apply ${picks.length} change${picks.length === 1 ? '' : 's'} · ${scores.after}%` : 'Pick at least one change'}
+              className='w-full py-3 rounded-lg font-semibold text-white bg-gradient-to-r from-yellow-500 to-amber-600 disabled:opacity-45 disabled:cursor-not-allowed'>
+              {applyLabel}
             </button>
+            <p className='text-xs text-gray-500 text-center mt-2'>You can still edit or delete anything afterwards.</p>
           </div>
         )}
       </div>

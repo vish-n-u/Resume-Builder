@@ -9,6 +9,9 @@ export const isAutofitEnabled = () => {
 
 const LI = /<li\b[^>]*>([\s\S]*?)<\/li>/gi
 
+// The AI wraps added words in [[ ]] so the panel can highlight them; they never go into the resume
+export const stripMarkers = (text) => String(text || '').replace(/\[\[|\]\]/g, '')
+
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
 const htmlToText = (html) => String(html || '')
@@ -46,7 +49,8 @@ const addBullet = (html, text) => {
   return source.trim() ? `${source}<ul>${item}</ul>` : `<ul>${item}</ul>`
 }
 
-// picks: [{ suggestion, text }] where text is the version the user kept (reframe, claim or their edit).
+// picks: [{ suggestion, text }] where text is the sentence the user kept (suggested, stronger, or their edit);
+// for skills, text is the skill name.
 // Returns the new resume data plus which picks could not be applied because the bullet changed since.
 export const applyAutofit = (resumeData, picks) => {
   const next = {
@@ -62,7 +66,7 @@ export const applyAutofit = (resumeData, picks) => {
   const ordered = [...picks].sort((a, b) => (a.suggestion.action === 'add') - (b.suggestion.action === 'add'))
   for (const pick of ordered) {
     const s = pick.suggestion
-    const text = (pick.text || '').trim()
+    const text = stripMarkers(pick.text).trim()
     if (!text) continue
 
     if (s.section === 'skills') {

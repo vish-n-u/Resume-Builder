@@ -6,41 +6,61 @@ import { splitBullets } from "../utils/bullets.js";
 // Auto-fit (experimental, behind a flag in the app): for job keywords missing
 // from a resume, find the user's closest real experience and suggest how to
 // rewrite it to include the keyword. Each suggestion comes in two versions:
-//   reframe — stays true (e.g. "a BullMQ-style job queue")
-//   claim   — states the keyword as something the user did/used
+//   true  — uses only what's on the resume (e.g. "Bull (BullMQ)")
+//   claim — states a tool/skill the user hasn't listed (they decide)
 // Nothing is saved here; the user reviews every suggestion in the app.
 // POST /api/ai/autofit  { resumeId, keywords: [{ term, importance }] }
 // ---------------------------------------------------------------------------
 
 const MAX_KEYWORDS = 15;
+const MAX_SUGGESTIONS = 8;
 const SECTIONS = ["experience", "project", "skills"];
 
-const systemPrompt = `You help a job seeker fit their resume to a job's missing keywords.
+const systemPrompt = `You help a job seeker add a job's missing keywords to their resume, using experience they really have.
 
-For each missing keyword, find the single most related thing the person has ACTUALLY done in their resume (a bullet in experience or projects) and suggest a rewrite of that bullet that includes the keyword. Example: the person built a queue that processes generated videos and schedules social media posts; the job wants "BullMQ" -> rewrite that bullet around a BullMQ job queue.
+WHICH KEYWORDS TO WORK ON
+- Only concrete, searchable keywords: tools, technologies, languages, frameworks, platforms, named methods, certifications (e.g. "BullMQ", "PostgreSQL", "AWS", "Git", "Agile", "CSAT").
+- Skip vague or generic phrases ("backend development", "application architecture", "team player", "problem solving", "database-driven applications"). Put them in "skipped" with reason "Too general to add as a keyword."
+- Required keywords first. At most 8 suggestions.
 
-For every suggestion write TWO versions of the bullet:
-- "reframe": stays strictly true. Include the keyword in an honest way, e.g. "BullMQ-style job queue", "similar to BullMQ", "concepts used in BullMQ", "exposure to". Use null only if no honest phrasing can include the keyword.
-- "claim": states the keyword as if the person used/did it, e.g. "Built a BullMQ-based job queue...". This version may claim something not in the resume; that is expected, the user decides.
+HOW TO ADD A KEYWORD
+- Find the single most related thing the person has ACTUALLY done (a bullet in experience or projects) and rewrite that bullet so it includes the keyword. Example: they built a queue that processes videos and schedules social posts; the job wants "BullMQ" -> rewrite that bullet around a BullMQ queue.
+- Work the keyword in naturally, as a real detail of the work. Never bolt it on ("as part of backend development", "using X skills").
+- Change as few words as possible. Keep everything else in the bullet exactly the same: results, numbers, scope, wording.
+- Wrap ONLY the words you added or changed in [[double brackets]], e.g. "ran video jobs on [[Bull (BullMQ)]] + Redis queues". Do not bracket anything that was already there.
+- Never invent numbers, team sizes, employers, titles, dates, degrees or certifications.
+- One suggestion per bullet. If several keywords fit the same bullet, cover them together ("keywords" lists all of them).
+- action "rewrite" changes an existing bullet (give "bullet_index"). action "add" writes one new bullet for an item, only when no existing bullet is related but the role/project clearly is.
 
-Rules:
-- Keep everything else in the bullet true: same results, same numbers, same scope. Never invent numbers, team sizes, employers, titles, dates, degrees or certifications.
-- One suggestion per bullet. If several keywords fit the same bullet, cover them together in one suggestion ("keywords" lists all of them).
-- action "rewrite" changes an existing bullet (give its "bullet_index"). Use action "add" only when no existing bullet is related but the role/project clearly is; then write a new bullet for that item.
-- For tools, languages and methods that fit best in the skills list (e.g. "HubSpot", "SQL"), use section "skills", action "add", "claim" = the skill name exactly as the job writes it, and "reframe" = null.
-- If nothing the person has done is related to a keyword, put it in "skipped" with a short reason. Do not force it.
-- Keep each bullet to one sentence, action verb first, plain text (no HTML), in the resume's existing language.
-- "reason" is one short sentence to the user explaining which of their experience you used, e.g. "Your video posting queue is the closest thing to BullMQ."
+TWO VERSIONS FOR BULLETS
+- "reframe": stays strictly true. Include the keyword honestly, e.g. "Bull (BullMQ)" when they used Bull, "MongoDB / NoSQL", "BullMQ-style queue". null if no honest phrasing can include it.
+- "claim": states the keyword as something they used/did, e.g. "on [[BullMQ]] + Redis queues". This may claim something not in the resume; the user decides.
+
+SKILLS
+- For keywords that fit best in the skills list (e.g. "AWS", "Git", "HubSpot"): section "skills", action "add", "claim" = the skill name exactly as the job writes it (no brackets), "reframe" = null.
+- "skill_is_true": true only if the resume clearly shows they use it (e.g. "deployed on AWS EC2" -> AWS is true). Otherwise false.
+
+OTHER
+- If nothing the person has done is related to a keyword, put it in "skipped" with a short reason. Don't force it.
+- Each bullet is one sentence, plain text (no HTML), in the resume's existing language and style.
+- "reason": one short, plain sentence for the user, e.g. "You already deploy on AWS EC2." or "Your video posting queue is the closest thing to BullMQ."
 
 Return ONLY JSON:
 {
   "suggestions": [
-    { "keywords": ["BullMQ"], "section": "experience" | "project" | "skills", "index": 0, "action": "rewrite" | "add", "bullet_index": 2, "reason": "...", "reframe": "..." | null, "claim": "..." }
+    { "keywords": ["BullMQ"], "section": "experience" | "project" | "skills", "index": 0, "action": "rewrite" | "add", "bullet_index": 2, "reason": "...", "reframe": "..." | null, "claim": "...", "skill_is_true": false }
   ],
   "skipped": [ { "keyword": "Kubernetes", "reason": "..." } ]
 }`;
 
 const clean = (s, max = 400) => (typeof s === "string" ? s.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
+// Added words come wrapped in [[ ]] so the app can highlight them; drop unbalanced markers
+const cleanMarked = (s, max = 400) => {
+    const text = clean(s, max);
+    const opens = (text.match(/\[\[/g) || []).length, closes = (text.match(/\]\]/g) || []).length;
+    return opens === closes ? text : text.replace(/\[\[|\]\]/g, "");
+};
+const unmark = (s) => String(s || "").replace(/\[\[|\]\]/g, "");
 
 export const autofitResume = async (req, res) => {
     try {
@@ -81,17 +101,25 @@ export const autofitResume = async (req, res) => {
         const suggestions = [];
         for (const s of Array.isArray(parsed.suggestions) ? parsed.suggestions : []) {
             const section = SECTIONS.includes(s?.section) ? s.section : null;
-            const claim = clean(s?.claim);
-            if (!section || !claim) continue;
+            if (!section) continue;
             const kw = (Array.isArray(s.keywords) ? s.keywords : [s.keyword]).map((k) => clean(k, 60)).filter(Boolean);
             if (!kw.length) continue;
 
             if (section === "skills") {
-                if ((resume.skills || []).some((x) => x.toLowerCase() === claim.toLowerCase())) continue;
-                suggestions.push({ id: `skills-${claim}`, keywords: kw, section, action: "add", reason: clean(s.reason, 200), before: null, reframe: null, claim: claim.slice(0, 60) });
+                const skill = unmark(clean(s.claim, 60));
+                if (!skill || (resume.skills || []).some((x) => x.toLowerCase() === skill.toLowerCase())) continue;
+                if (suggestions.some((x) => x.section === "skills" && x.skill.toLowerCase() === skill.toLowerCase())) continue;
+                suggestions.push({
+                    id: `skills-${skill}`, keywords: kw, section, action: "add", where: "Skills list",
+                    kind: s.skill_is_true === true ? "true" : "claim",
+                    reason: clean(s.reason, 200), before: null, skill, text: `Adds [[${skill}]] to your skills.`, stronger: null,
+                });
                 continue;
             }
 
+            const reframe = cleanMarked(s.reframe) || null;
+            const claim = cleanMarked(s.claim) || null;
+            if (!reframe && !claim) continue;
             const item = view[section][s.index];
             if (!item) continue;
             const action = s.action === "add" ? "add" : "rewrite";
@@ -99,20 +127,19 @@ export const autofitResume = async (req, res) => {
             if (action === "rewrite" && !(bulletIndex >= 0 && bulletIndex < item.bullets.length)) continue;
             const key = `${section}-${s.index}-${action === "rewrite" ? bulletIndex : "add" + suggestions.length}`;
             if (usedBullets.has(key)) continue;
+            // A "rewrite" that changes nothing is not a suggestion
+            if (action === "rewrite" && unmark(reframe || claim) === item.bullets[bulletIndex]) continue;
             usedBullets.add(key);
 
+            // True version first; the claim is offered as a "stronger option" only if it really differs
+            const kind = reframe ? "true" : "claim";
+            const stronger = reframe && claim && unmark(claim).toLowerCase() !== unmark(reframe).toLowerCase() ? claim : null;
             suggestions.push({
-                id: key,
-                keywords: kw,
-                section,
-                index: s.index,
-                action,
-                bullet_index: bulletIndex,
-                where: section === "experience" ? `${item.position || "Role"}${item.company ? " · " + item.company : ""}` : item.name || "Project",
-                reason: clean(s.reason, 200),
+                id: key, keywords: kw, section, index: s.index, action, bullet_index: bulletIndex,
+                where: section === "experience" ? `${item.position || "Role"}${item.company ? " · " + item.company : ""}` : `${item.name || "Project"} (project)`,
+                kind, reason: clean(s.reason, 200),
                 before: action === "rewrite" ? item.bullets[bulletIndex] : null,
-                reframe: clean(s.reframe) || null,
-                claim,
+                text: reframe || claim, stronger,
             });
         }
 
@@ -120,7 +147,7 @@ export const autofitResume = async (req, res) => {
             .map((x) => ({ keyword: clean(x?.keyword, 60), reason: clean(x?.reason, 200) }))
             .filter((x) => x.keyword);
 
-        return res.status(200).json({ suggestions, skipped });
+        return res.status(200).json({ suggestions: suggestions.slice(0, MAX_SUGGESTIONS), skipped });
     } catch (error) {
         console.error("autofit error:", error?.message);
         const status = error?.status === 429 ? 429 : 500;
