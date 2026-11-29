@@ -24,6 +24,9 @@ const KeywordChips = ({ keywords, className }) => (
 
 // Shows how well the resume covers the job description's keywords. Keywords are extracted by AI once
 // per job description (cached on the server); the score itself is recomputed live as the resume changes.
+// Must match JD_ANALYSIS_VERSION on the server (aiController.js)
+const JD_ANALYSIS_VERSION = 2
+
 const JobMatchPanel = ({ resumeId, token, resumeData, profileData, setResumeData }) => {
   const [analysis, setAnalysis] = useState(null)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
@@ -47,11 +50,13 @@ const JobMatchPanel = ({ resumeId, token, resumeData, profileData, setResumeData
   }
 
   // Once the resume loads, use its saved analysis, or ask the server for one (the server also
-  // re-extracts if the job description changed since the saved analysis)
+  // re-extracts if the job description changed since the saved analysis). Lists saved by older
+  // extraction instructions are shown straight away and refreshed in the background.
   useEffect(() => {
     if (!resumeId || !resumeData._id || !resumeData.job_description?.trim()) return
-    if (resumeData.jd_analysis?.keywords?.length) setAnalysis(resumeData.jd_analysis)
-    else analyze(false)
+    const saved = resumeData.jd_analysis
+    if (saved?.keywords?.length) setAnalysis(saved)
+    if (!saved?.keywords?.length || (saved.version || 1) < JD_ANALYSIS_VERSION) analyze(false)
   }, [resumeData._id, resumeData.job_description])
 
   const match = useMemo(
