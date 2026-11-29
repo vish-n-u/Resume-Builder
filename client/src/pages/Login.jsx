@@ -5,6 +5,7 @@ import { useDispatch } from 'react-redux'
 import { login } from '../app/features/authSlice'
 import toast from 'react-hot-toast'
 import { usePostHog } from 'posthog-js/react'
+import useSlowLoadTracking, { SLOW_AFTER_MS } from '../utils/useSlowLoadTracking'
 
 const Login = () => {
 
@@ -17,10 +18,12 @@ const Login = () => {
     const [isGuestLoading, setIsGuestLoading] = React.useState(false)
     const [showServerMsg, setShowServerMsg] = React.useState(false)
     const serverMsgTimer = React.useRef(null)
+    useSlowLoadTracking(state === 'login' ? 'login' : 'signup', isLoading)
+    useSlowLoadTracking('guest_login', isGuestLoading)
 
     const startServerMsg = () => {
         setShowServerMsg(false)
-        serverMsgTimer.current = setTimeout(() => setShowServerMsg(true), 3000)
+        serverMsgTimer.current = setTimeout(() => setShowServerMsg(true), SLOW_AFTER_MS)
     }
 
     const clearServerMsg = () => {

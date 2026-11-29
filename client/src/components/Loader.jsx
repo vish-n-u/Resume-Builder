@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { ServerCrash, Gamepad2 } from 'lucide-react'
+import useSlowLoadTracking, { SLOW_AFTER_MS } from '../utils/useSlowLoadTracking'
 
 const WINNING_COMBOS = [
   [0,1,2],[3,4,5],[6,7,8],
@@ -149,11 +150,13 @@ export const TicTacToe = () => {
   )
 }
 
-const Loader = () => {
+const Loader = ({ where = 'app_start' }) => {
   const [phase, setPhase] = useState(0)
+  // The Loader is on screen only while we wait for the server, so track the whole time it's shown
+  useSlowLoadTracking(where, true)
 
   useEffect(() => {
-    const t1 = setTimeout(() => setPhase(1), 3000)
+    const t1 = setTimeout(() => setPhase(1), SLOW_AFTER_MS)
     const t2 = setTimeout(() => setPhase(2), 60000)
     return () => { clearTimeout(t1); clearTimeout(t2) }
   }, [])

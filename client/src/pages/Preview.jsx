@@ -113,7 +113,7 @@ const Preview = () => {
     </div>
   ) : (
     <div>
-      {isLoading ? <Loader /> : (
+      {isLoading ? <Loader where='shared_resume' /> : (
         <div className='flex flex-col items-center justify-center h-screen px-4'>
           <p className='text-center text-3xl sm:text-4xl md:text-6xl text-slate-400 font-medium'>Resume not found</p>
           <a href="/" className='mt-6 bg-green-500 hover:bg-green-600 text-white rounded-full px-6 h-9 m-1 ring-offset-1 ring-1 ring-green-400 flex items-center transition-colors text-sm sm:text-base'>
