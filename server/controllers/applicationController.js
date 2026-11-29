@@ -2,7 +2,7 @@ import Application from "../models/Application.js";
 import Job from "../models/Job.js";
 import Resume from "../models/Resume.js";
 import DetailedResume from "../models/DetailedResume.js";
-import ai from "../configs/ai.js";
+import { createChatCompletion, MODELS } from "../configs/ai.js";
 import { tailorResumeCore } from "./aiController.js";
 
 // POST /api/applications/prepare - Right swipe: generate tailored resume + email
@@ -50,8 +50,8 @@ Respond in this exact JSON format:
 
 Only return valid JSON. No markdown, no code blocks.`;
 
-        const emailResponse = await ai.chat.completions.create({
-            model: process.env.OPENAI_MODEL,
+        const emailResponse = await createChatCompletion({
+            model: MODELS.writing,
             messages: [
                 { role: "system", content: emailPrompt },
                 {

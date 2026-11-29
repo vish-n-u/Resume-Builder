@@ -1,3 +1,5 @@
 node_modules
 .env
 .claude
+# output of server/scripts/compareModels.js
+compare-output/
