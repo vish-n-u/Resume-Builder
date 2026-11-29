@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { XIcon, LoaderCircleIcon } from 'lucide-react'
+import { XIcon, LoaderCircleIcon, TriangleAlertIcon, CheckCircle2Icon } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { usePostHog } from 'posthog-js/react'
 import api from '../../configs/api'
@@ -115,7 +115,7 @@ const AutofitModal = ({ resumeId, token, missingKeywords, analysisKeywords, resu
 
   const canApply = picks.length > 0 && picks.every(p => stripMarkers(p.text).trim()) && (claimsOn.length === 0 || acknowledged)
   const applyLabel = !picks.length ? 'Turn on at least one change'
-    : (claimsOn.length && !acknowledged) ? 'Tick the box above to add new claims'
+    : (claimsOn.length && !acknowledged) ? 'Tick “I can talk about this” to continue'
     : `Add ${picks.length} change${picks.length === 1 ? '' : 's'} · ${projected}%`
 
   // Rendered with a plain function call (not as a component) so the edit box keeps focus while typing
@@ -220,16 +220,6 @@ const AutofitModal = ({ resumeId, token, missingKeywords, analysisKeywords, resu
             </section>
           )}
 
-          {claimNames.length > 0 && (
-            <div className='mb-6 border border-yellow-300 bg-yellow-50 rounded-xl px-3.5 py-3 text-sm text-yellow-900'>
-              You're adding <b>{claimNames.join(', ')}</b>, which {claimNames.length > 1 ? "aren't" : "isn't"} on your resume today. Recruiters may ask about {claimNames.length > 1 ? 'them' : 'it'}.
-              <label className='flex items-start gap-2 mt-2 font-semibold cursor-pointer'>
-                <input type='checkbox' checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} className='size-4 mt-0.5 accent-yellow-600' />
-                I can talk about this if asked
-              </label>
-            </div>
-          )}
-
           {!loading && skipped.length > 0 && (
             <section>
               <h3 className='text-base font-semibold text-gray-900 mb-1'>Not added</h3>
@@ -242,6 +232,22 @@ const AutofitModal = ({ resumeId, token, missingKeywords, analysisKeywords, resu
 
         {!loading && suggestions.length > 0 && (
           <div className='border-t border-gray-200 px-5 py-4'>
+            {claimNames.length > 0 && (
+              <div className={`mb-3 rounded-xl border-2 px-4 py-3 transition-colors ${acknowledged ? 'border-green-300 bg-green-50' : 'border-orange-400 bg-orange-50'}`}>
+                <div className='flex items-start gap-2.5'>
+                  {acknowledged
+                    ? <CheckCircle2Icon className='size-5 shrink-0 mt-0.5 text-green-600' />
+                    : <TriangleAlertIcon className='size-5 shrink-0 mt-0.5 text-orange-600' />}
+                  <p className={`text-sm ${acknowledged ? 'text-green-900' : 'text-orange-950'}`}>
+                    <b>New claim{claimNames.length > 1 ? 's' : ''}:</b> you're adding <b>{claimNames.join(', ')}</b>, which {claimNames.length > 1 ? "aren't" : "isn't"} on your resume today. Recruiters may ask about {claimNames.length > 1 ? 'them' : 'it'} in an interview.
+                  </p>
+                </div>
+                <label className={`flex items-center gap-2.5 mt-2.5 rounded-lg px-3 py-2 cursor-pointer font-semibold text-sm ${acknowledged ? 'bg-white/70 text-green-900' : 'bg-white text-gray-900 ring-1 ring-orange-300'}`}>
+                  <input type='checkbox' checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} className={`size-5 ${acknowledged ? 'accent-green-600' : 'accent-orange-600'}`} />
+                  I can talk about this if asked
+                </label>
+              </div>
+            )}
             <button onClick={apply} disabled={!canApply}
               className='w-full py-3 rounded-lg font-semibold text-white bg-gradient-to-r from-yellow-500 to-amber-600 disabled:opacity-45 disabled:cursor-not-allowed'>
               {applyLabel}
