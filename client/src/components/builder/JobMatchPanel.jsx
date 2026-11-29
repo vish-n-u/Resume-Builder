@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, LoaderCircleIcon, RefreshCw, Target } from 'lucide-react'
+import { ChevronDown, ChevronUp, LoaderCircleIcon, RefreshCw, Target, SparklesIcon } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../../configs/api'
 import { computeJobMatch } from '../../utils/jdMatch'
+import { isAutofitEnabled } from '../../utils/autofit'
+import AutofitModal from './AutofitModal'
 
 const scoreStyle = (score) => {
   if (score >= 75) return { label: 'Strong match', bar: 'bg-green-500', text: 'text-green-700' }
@@ -22,11 +24,13 @@ const KeywordChips = ({ keywords, className }) => (
 
 // Shows how well the resume covers the job description's keywords. Keywords are extracted by AI once
 // per job description (cached on the server); the score itself is recomputed live as the resume changes.
-const JobMatchPanel = ({ resumeId, token, resumeData, profileData }) => {
+const JobMatchPanel = ({ resumeId, token, resumeData, profileData, setResumeData }) => {
   const [analysis, setAnalysis] = useState(null)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [error, setError] = useState('')
   const [isExpanded, setIsExpanded] = useState(false)
+  const [showAutofit, setShowAutofit] = useState(false)
+  const autofitEnabled = isAutofitEnabled() && !!setResumeData
 
   const analyze = async (force = false) => {
     setIsAnalyzing(true)
@@ -98,6 +102,24 @@ const JobMatchPanel = ({ resumeId, token, resumeData, profileData }) => {
         </div>
         {isExpanded ? <ChevronUp className='size-4 text-gray-400' /> : <ChevronDown className='size-4 text-gray-400' />}
       </button>
+
+      {autofitEnabled && match.missing.length > 0 && (
+        <div className='px-4 pb-3 -mt-1'>
+          <button onClick={() => setShowAutofit(true)}
+            className='w-full flex items-center justify-center gap-2 text-sm font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg py-2 hover:bg-amber-100'>
+            <SparklesIcon className='size-4' /> Auto-fit to this job
+            <span className='text-xs font-normal text-amber-700'>· {match.missing.length} missing keyword{match.missing.length === 1 ? '' : 's'}</span>
+          </button>
+        </div>
+      )}
+      {showAutofit && (
+        <AutofitModal
+          resumeId={resumeId} token={token}
+          missingKeywords={match.missing} analysisKeywords={analysis.keywords}
+          resumeData={resumeData} profileData={profileData} setResumeData={setResumeData}
+          onClose={() => setShowAutofit(false)}
+        />
+      )}
 
       {isExpanded && (
         <div className='px-4 pb-4 space-y-3 border-t border-gray-100 pt-3'>

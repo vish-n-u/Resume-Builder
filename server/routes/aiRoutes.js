@@ -1,6 +1,7 @@
 import express from "express";
 import protect from "../middlewares/authMiddleware.js";
 import aiRateLimit from "../middlewares/aiRateLimit.js";
+import { autofitResume } from "../controllers/autofitController.js";
 import { enhanceJobDescription, enhanceProfessionalSummary, uploadResume, uploadResumeToProfile, tailorResume, tailorResumeStream, suggestJobDescription, handleCustomPrompt, extractJobRequirements, analyzeJobDescription, regenerateSection} from "../controllers/aiController.js";
 
 
@@ -20,5 +21,6 @@ aiRouter.post('/custom-prompt', handleCustomPrompt)
 aiRouter.post('/extract-job-requirements', extractJobRequirements)
 aiRouter.post('/analyze-jd', analyzeJobDescription)
 aiRouter.post('/regenerate-section', regenerateSection)
+aiRouter.post('/autofit', autofitResume)
 
 export default aiRouter

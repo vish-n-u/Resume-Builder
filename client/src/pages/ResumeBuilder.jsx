@@ -365,7 +365,7 @@ const ResumeBuilder = ({ initialData = null, onClose = null }) => {
                 </div>
               </div>
 
-              <JobMatchPanel resumeId={resumeId} token={token} resumeData={resumeData} profileData={defaultResumeData} />
+              <JobMatchPanel resumeId={resumeId} token={token} resumeData={resumeData} profileData={defaultResumeData} setResumeData={setResumeData} />
 
               {/* Toggle between Resume Preview and Profile Data */}
               {!showProfileData ? (
