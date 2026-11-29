@@ -9,6 +9,7 @@ import adminRouter from "./routes/adminRoutes.js";
 import jobRouter from "./routes/jobRoutes.js";
 import applicationRouter from "./routes/applicationRoutes.js";
 import emailRouter from "./routes/emailRoutes.js";
+import metricsRouter from "./routes/metricsRoutes.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -27,6 +28,7 @@ app.use('/api/admin', adminRouter)
 app.use('/api/jobs', jobRouter)
 app.use('/api/applications', applicationRouter)
 app.use('/api/email', emailRouter)
+app.use('/api/metrics', metricsRouter)
 
 app.listen(PORT, ()=>{
     console.log(`Server is running on port ${PORT}`);

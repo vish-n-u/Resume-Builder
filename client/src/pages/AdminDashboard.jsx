@@ -5,6 +5,10 @@ import api from '../configs/api'
 import { LoaderCircleIcon, UsersIcon, FileTextIcon, ChevronDownIcon, EyeIcon, XIcon, UserIcon, BriefcaseIcon, GraduationCapIcon, CodeIcon, AwardIcon, MailIcon, PhoneIcon, MapPinIcon, LinkedinIcon, GlobeIcon, SearchIcon, CheckIcon } from 'lucide-react'
 import ResumePreview from '../components/ResumePreview'
 import { sanitizeHtml } from '../utils/sanitize'
+import SlowLoadPanel from '../components/admin/SlowLoadPanel'
+
+// Dates as day/month/year, e.g. 29/11/2026
+const formatDate = (value) => (value ? new Date(value).toLocaleDateString('en-GB') : '')
 
 // Server-side download tracking started on this date; older resumes may have been
 // downloaded before then without being recorded.
@@ -12,7 +16,7 @@ const DOWNLOAD_TRACKING_START = new Date('2026-11-28T12:00:00Z')
 
 const DownloadTag = ({ resume }) => {
   if (resume.downloadCount > 0) {
-    const last = resume.lastDownloadedAt ? new Date(resume.lastDownloadedAt).toLocaleDateString() : ''
+    const last = resume.lastDownloadedAt ? formatDate(resume.lastDownloadedAt) : ''
     return (
       <span title={last ? `Last downloaded ${last}` : ''} className='inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700'>
         <CheckIcon className='size-3' /> Downloaded{resume.downloadCount > 1 ? ` · ${resume.downloadCount}×` : ''}
@@ -190,6 +194,8 @@ const AdminDashboard = () => {
         </div>
       </div>
 
+      <SlowLoadPanel token={token} />
+
       <div className='relative mb-4 max-w-md'>
         <SearchIcon className='size-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2' />
         <input value={search} onChange={(e) => setSearch(e.target.value)} type='search' placeholder='Search by name or email' className='w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-yellow-500 focus:border-transparent' />
@@ -220,7 +226,7 @@ const AdminDashboard = () => {
                       <ChevronDownIcon className={`size-4 text-slate-400 transition-transform ${selectedUserId === user._id ? 'rotate-180' : ''}`} />
                     </td>
                     <td className='px-4 py-3 text-slate-600'>{user.email}</td>
-                    <td className='px-4 py-3 text-slate-600'>{new Date(user.createdAt).toLocaleDateString()}</td>
+                    <td className='px-4 py-3 text-slate-600'>{formatDate(user.createdAt)}</td>
                     <td className='px-4 py-3 text-center'>
                       <span className='inline-flex items-center gap-1 px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded-full text-xs font-medium'>
                         <FileTextIcon className='size-3' />
@@ -269,8 +275,8 @@ const AdminDashboard = () => {
                                     <td className='px-3 py-2'>
                                       <span className='px-2 py-0.5 bg-slate-200 text-slate-600 rounded text-xs capitalize'>{resume.template}</span>
                                     </td>
-                                    <td className='px-3 py-2 text-slate-500'>{new Date(resume.createdAt).toLocaleDateString()}</td>
-                                    <td className='px-3 py-2 text-slate-500'>{new Date(resume.updatedAt).toLocaleDateString()}</td>
+                                    <td className='px-3 py-2 text-slate-500'>{formatDate(resume.createdAt)}</td>
+                                    <td className='px-3 py-2 text-slate-500'>{formatDate(resume.updatedAt)}</td>
                                     <td className='px-3 py-2 text-center'>
                                       <button
                                         onClick={(e) => viewResume(e, resume._id)}
@@ -321,7 +327,7 @@ const AdminDashboard = () => {
               <div>
                 <div className='bg-white rounded-t-xl px-4 py-3 border-b border-slate-200'>
                   <h3 className='font-semibold text-slate-800'>{previewResume.title}</h3>
-                  <p className='text-xs text-slate-500'>Template: {previewResume.template} | Last updated: {new Date(previewResume.updatedAt).toLocaleDateString()}</p>
+                  <p className='text-xs text-slate-500'>Template: {previewResume.template} | Last updated: {formatDate(previewResume.updatedAt)}</p>
                 </div>
                 <ResumePreview data={previewResume} template={previewResume.template || 'classic'} accentColor={previewResume.accent_color || '#000000'} classes='py-4 bg-white' />
               </div>
