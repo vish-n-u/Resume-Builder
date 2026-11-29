@@ -25,7 +25,7 @@ const KeywordChips = ({ keywords, className }) => (
 // Shows how well the resume covers the job description's keywords. Keywords are extracted by AI once
 // per job description (cached on the server); the score itself is recomputed live as the resume changes.
 // Must match JD_ANALYSIS_VERSION on the server (aiController.js)
-const JD_ANALYSIS_VERSION = 2
+const JD_ANALYSIS_VERSION = 3
 
 const JobMatchPanel = ({ resumeId, token, resumeData, profileData, setResumeData }) => {
   const [analysis, setAnalysis] = useState(null)
@@ -96,7 +96,8 @@ const JobMatchPanel = ({ resumeId, token, resumeData, profileData, setResumeData
         <div className='flex-1 min-w-0'>
           <div className='flex items-baseline justify-between gap-2'>
             <p className='text-sm font-semibold text-gray-900'>
-              Job match: <span className={style.text}>{match.score}%</span>
+              Keyword match: <span className={style.text}>{match.score}%</span>
+              <span className='ml-1 text-[11px] font-normal text-gray-400'>(estimate)</span>
               <span className={`ml-2 text-xs font-medium ${style.text}`}>{style.label}</span>
             </p>
             <p className='text-xs text-gray-500 whitespace-nowrap'>{match.matched.length} of {total} keywords</p>
@@ -151,12 +152,24 @@ const JobMatchPanel = ({ resumeId, token, resumeData, profileData, setResumeData
             </div>
           )}
 
-          <div className='flex items-center justify-between pt-1'>
-            <p className='text-[11px] text-gray-500'>Required keywords count double. Hidden sections don't count.</p>
+          {analysis.soft_skills?.length > 0 && (
+            <div>
+              <p className='text-xs font-semibold text-sky-800 mb-1.5'>Show these through your bullets · not scored</p>
+              <div className='flex flex-wrap gap-1.5'>
+                {analysis.soft_skills.map(skill => (
+                  <span key={skill} className='px-2 py-0.5 rounded-full text-xs border bg-sky-50 border-sky-200 text-sky-800'>{skill}</span>
+                ))}
+              </div>
+              <p className='text-[11px] text-gray-500 mt-1'>Recruiters don't search for these. They look for proof, like "Led a team of 5", rather than the word itself.</p>
+            </div>
+          )}
+
+          <div className='flex items-start justify-between gap-3 pt-1'>
+            <p className='text-[11px] text-gray-500'>An estimate of how often this resume would show up when recruiters search for these skills. Many hiring systems don't score resumes at all. Required keywords count double; hidden sections don't count.</p>
             <button
               onClick={() => analyze(true)}
               disabled={isAnalyzing}
-              className='flex items-center gap-1 text-xs text-gray-600 hover:text-gray-900 disabled:opacity-50'
+              className='flex shrink-0 items-center gap-1 text-xs text-gray-600 hover:text-gray-900 disabled:opacity-50'
             >
               <RefreshCw className={`size-3 ${isAnalyzing ? 'animate-spin' : ''}`} /> Re-analyze job
             </button>

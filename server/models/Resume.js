@@ -90,6 +90,7 @@ const ResumeSchema = new mongoose.Schema({
                 aliases: [{ type: String }],
             }
         ],
+        soft_skills: [{ type: String }], // traits the job stresses; shown as a hint, not scored
         jd_hash: { type: String }, // hash of the job_description the keywords were extracted from
         version: { type: Number }, // version of the extraction instructions (older lists are re-extracted)
         analyzed_at: { type: Date },
