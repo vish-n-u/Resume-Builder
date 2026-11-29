@@ -1,6 +1,7 @@
 import User from "../models/User.js";
 import Resume from "../models/Resume.js";
 import DetailedResume from "../models/DetailedResume.js";
+import { getJourneyStages } from "./journeyController.js";
 
 export const getAllUsers = async (req, res) => {
   try {
@@ -17,9 +18,12 @@ export const getAllUsers = async (req, res) => {
       countMap[r._id.toString()] = r.count;
     }
 
+    const stages = await getJourneyStages(userIds);
+
     const result = users.map((u) => ({
       ...u,
       resumeCount: countMap[u._id.toString()] || 0,
+      journey: stages[u._id.toString()],
     }));
 
     res.json(result);

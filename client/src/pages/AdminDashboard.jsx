@@ -6,6 +6,8 @@ import { LoaderCircleIcon, UsersIcon, FileTextIcon, ChevronDownIcon, EyeIcon, XI
 import ResumePreview from '../components/ResumePreview'
 import { sanitizeHtml } from '../utils/sanitize'
 import SlowLoadPanel from '../components/admin/SlowLoadPanel'
+import { JourneyCell, JourneyDrawer } from '../components/admin/Journey'
+import { STAGE_FILTERS, isGuestEmail } from '../components/admin/journeyStages'
 
 // Dates as day/month/year, e.g. 29/11/2026
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString('en-GB') : '')
@@ -35,6 +37,9 @@ const AdminDashboard = () => {
 
   const [users, setUsers] = useState([])
   const [search, setSearch] = useState('')
+  const [stageFilter, setStageFilter] = useState('all')
+  const [journeyUserId, setJourneyUserId] = useState(null)
+  const closeJourney = React.useCallback(() => setJourneyUserId(null), [])
   const [selectedUserId, setSelectedUserId] = useState(null)
   const [resumes, setResumes] = useState([])
   const [loading, setLoading] = useState(true)
@@ -196,9 +201,17 @@ const AdminDashboard = () => {
 
       <SlowLoadPanel token={token} />
 
-      <div className='relative mb-4 max-w-md'>
-        <SearchIcon className='size-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2' />
-        <input value={search} onChange={(e) => setSearch(e.target.value)} type='search' placeholder='Search by name or email' className='w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-yellow-500 focus:border-transparent' />
+      <div className='flex flex-col sm:flex-row gap-3 mb-4'>
+        <div className='relative flex-1 max-w-md'>
+          <SearchIcon className='size-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2' />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} type='search' placeholder='Search by name or email' className='w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-yellow-500 focus:border-transparent' />
+        </div>
+        <label className='flex items-center gap-2 text-sm text-slate-600'>
+          Journey:
+          <select value={stageFilter} onChange={(e) => setStageFilter(e.target.value)} className='border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-yellow-500'>
+            {STAGE_FILTERS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
+          </select>
+        </label>
       </div>
 
       {/* Users Table */}
@@ -210,12 +223,16 @@ const AdminDashboard = () => {
                 <th className='text-left px-4 py-3 font-semibold text-slate-700'>Name</th>
                 <th className='text-left px-4 py-3 font-semibold text-slate-700'>Email</th>
                 <th className='text-left px-4 py-3 font-semibold text-slate-700'>Joined</th>
+                <th className='text-left px-4 py-3 font-semibold text-slate-700'>Journey</th>
                 <th className='text-center px-4 py-3 font-semibold text-slate-700'>Resumes</th>
                 <th className='text-center px-4 py-3 font-semibold text-slate-700'>Profile</th>
               </tr>
             </thead>
             <tbody>
-              {users.filter(u => !search.trim() || `${u.name} ${u.email}`.toLowerCase().includes(search.trim().toLowerCase())).map((user) => (
+              {users
+                .filter(u => !search.trim() || `${u.name} ${u.email}`.toLowerCase().includes(search.trim().toLowerCase()))
+                .filter(u => stageFilter === 'all' || (!isGuestEmail(u.email) && String(u.journey?.reached ?? 0) === stageFilter))
+                .map((user) => (
                 <React.Fragment key={user._id}>
                   <tr
                     onClick={() => fetchResumes(user._id)}
@@ -227,6 +244,7 @@ const AdminDashboard = () => {
                     </td>
                     <td className='px-4 py-3 text-slate-600'>{user.email}</td>
                     <td className='px-4 py-3 text-slate-600'>{formatDate(user.createdAt)}</td>
+                    <td className='px-4 py-3'><JourneyCell journey={user.journey} email={user.email} onOpen={() => setJourneyUserId(user._id)} /></td>
                     <td className='px-4 py-3 text-center'>
                       <span className='inline-flex items-center gap-1 px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded-full text-xs font-medium'>
                         <FileTextIcon className='size-3' />
@@ -247,7 +265,7 @@ const AdminDashboard = () => {
                   {/* Expanded resumes row */}
                   {selectedUserId === user._id && (
                     <tr>
-                      <td colSpan={5} className='px-4 py-3 bg-slate-50'>
+                      <td colSpan={6} className='px-4 py-3 bg-slate-50'>
                         {resumesLoading ? (
                           <div className='flex items-center justify-center py-4'>
                             <LoaderCircleIcon className='animate-spin size-5 text-yellow-600' />
@@ -544,6 +562,7 @@ const AdminDashboard = () => {
           </div>
         </div>
       )}
+      <JourneyDrawer userId={journeyUserId} token={token} onClose={closeJourney} />
     </div>
   )
 }
