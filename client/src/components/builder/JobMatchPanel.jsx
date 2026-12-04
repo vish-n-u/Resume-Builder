@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, LoaderCircleIcon, RefreshCw, Target, SparklesIcon } from 'lucide-react'
+import { ChevronDown, ChevronUp, LoaderCircleIcon, RefreshCw, Target, SparklesIcon, Undo2Icon, XIcon } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../../configs/api'
 import { computeJobMatch } from '../../utils/jdMatch'
-import { isAutofitEnabled } from '../../utils/autofit'
+import { pickUndoFields, sameUndoFields, loadAutofitUndo, saveAutofitUndo } from '../../utils/autofit'
+import { usePostHog } from 'posthog-js/react'
 import AutofitModal from './AutofitModal'
 
 const scoreStyle = (score) => {
@@ -33,7 +34,27 @@ const JobMatchPanel = ({ resumeId, token, resumeData, profileData, setResumeData
   const [error, setError] = useState('')
   const [isExpanded, setIsExpanded] = useState(false)
   const [showAutofit, setShowAutofit] = useState(false)
-  const autofitEnabled = isAutofitEnabled() && !!setResumeData
+  const autofitEnabled = !!setResumeData
+  const posthog = usePostHog()
+  // Last Auto-fit, kept per resume (survives a reload) so it can be undone: { before, after, count, scoreBefore, scoreAfter }
+  const [undo, setUndo] = useState(() => loadAutofitUndo(resumeId))
+  const [confirmUndo, setConfirmUndo] = useState(false)
+  const setUndoSaved = (value) => { setUndo(value); saveAutofitUndo(resumeId, value); setConfirmUndo(false) }
+
+  const onAutofitApplied = ({ before, after, count, scoreBefore, scoreAfter }) =>
+    setUndoSaved({ before: pickUndoFields(before), after: pickUndoFields(after), count, scoreBefore, scoreAfter, at: Date.now() })
+
+  // Edited since Auto-fit? Then undoing would also remove those edits, so ask first
+  const editedSince = undo ? !sameUndoFields(resumeData, undo.after) : false
+
+  const undoAutofit = () => {
+    if (!undo) return
+    if (editedSince && !confirmUndo) { setConfirmUndo(true); return }
+    setResumeData(prev => ({ ...prev, ...undo.before }))
+    posthog?.capture('autofit_undone', { count: undo.count, edited_since: editedSince, minutes_after: Math.round((Date.now() - (undo.at || Date.now())) / 60000) })
+    toast.success('Auto-fit changes removed. Your resume is back to how it was.')
+    setUndoSaved(null)
+  }
 
   const analyze = async (force = false) => {
     setIsAnalyzing(true)
@@ -109,13 +130,43 @@ const JobMatchPanel = ({ resumeId, token, resumeData, profileData, setResumeData
         {isExpanded ? <ChevronUp className='size-4 text-gray-400' /> : <ChevronDown className='size-4 text-gray-400' />}
       </button>
 
+      {autofitEnabled && undo && (
+        <div className='px-4 pb-3 -mt-1'>
+          <div className='rounded-lg border border-violet-200 bg-violet-50 px-3 py-2'>
+            <div className='flex items-center gap-2'>
+              <SparklesIcon className='size-4 shrink-0 text-violet-600' />
+              <p className='flex-1 text-xs text-violet-900'>
+                Auto-fit added <b>{undo.count} change{undo.count === 1 ? '' : 's'}</b>
+                {undo.scoreBefore != null && <> ({undo.scoreBefore}% → {undo.scoreAfter}%)</>}. Not happy with it?
+              </p>
+              {!confirmUndo && (
+                <button onClick={undoAutofit} className='flex items-center gap-1 text-xs font-semibold text-violet-800 bg-white border border-violet-300 rounded-md px-2.5 py-1 hover:bg-violet-100'>
+                  <Undo2Icon className='size-3.5' /> Undo
+                </button>
+              )}
+              <button onClick={() => setUndoSaved(null)} title='Keep the changes' aria-label='Keep the changes and hide this'
+                className='text-violet-400 hover:text-violet-700'><XIcon className='size-4' /></button>
+            </div>
+            {confirmUndo && (
+              <div className='mt-2 flex flex-wrap items-center gap-2'>
+                <p className='flex-1 min-w-[180px] text-xs text-red-700'>You've edited your skills, experience or projects since then. Undo will remove those edits too.</p>
+                <button onClick={undoAutofit} className='text-xs font-semibold text-white bg-red-600 rounded-md px-2.5 py-1 hover:bg-red-700'>Undo anyway</button>
+                <button onClick={() => setConfirmUndo(false)} className='text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-md px-2.5 py-1'>Cancel</button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {autofitEnabled && match.missing.length > 0 && (
         <div className='px-4 pb-3 -mt-1'>
           <button onClick={() => setShowAutofit(true)}
             className='w-full flex items-center justify-center gap-2 text-sm font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg py-2 hover:bg-amber-100'>
             <SparklesIcon className='size-4' /> Auto-fit to this job
+            <span className='text-[10px] font-bold uppercase tracking-wide text-white bg-violet-600 rounded px-1.5 py-0.5'>Beta</span>
             <span className='text-xs font-normal text-amber-700'>· {match.missing.length} missing keyword{match.missing.length === 1 ? '' : 's'}</span>
           </button>
+          <p className='mt-1 text-center text-[11px] text-gray-500'>New: adds the job's keywords for you. You review every change, and can undo it after.</p>
         </div>
       )}
       {showAutofit && (
@@ -123,6 +174,7 @@ const JobMatchPanel = ({ resumeId, token, resumeData, profileData, setResumeData
           resumeId={resumeId} token={token}
           missingKeywords={match.missing} analysisKeywords={analysis.keywords}
           resumeData={resumeData} profileData={profileData} setResumeData={setResumeData}
+          onApplied={onAutofitApplied}
           onClose={() => setShowAutofit(false)}
         />
       )}

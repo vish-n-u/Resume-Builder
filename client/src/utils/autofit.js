@@ -1,10 +1,17 @@
-// Auto-fit (experimental): apply the suggestions the user kept to the resume.
+// Auto-fit (beta): apply the suggestions the user kept to the resume.
 // Bullets are split the same way as on the server (server/utils/bullets.js): one per <li>,
 // or the whole description as a single bullet when it has no list.
 
-// Turned on per browser with: localStorage.setItem('ff_autofit', '1')
-export const isAutofitEnabled = () => {
-  try { return localStorage.getItem('ff_autofit') === '1' } catch { return false }
+// Undo: Auto-fit only changes these sections, so undo only puts these back
+const UNDO_FIELDS = ['skills', 'experience', 'project']
+const undoKey = (resumeId) => `autofit_undo_${resumeId}`
+export const pickUndoFields = (data) => Object.fromEntries(UNDO_FIELDS.map(f => [f, data?.[f] ?? []]))
+export const sameUndoFields = (a, b) => JSON.stringify(pickUndoFields(a)) === JSON.stringify(pickUndoFields(b))
+export const loadAutofitUndo = (resumeId) => {
+  try { return JSON.parse(localStorage.getItem(undoKey(resumeId)) || 'null') } catch { return null }
+}
+export const saveAutofitUndo = (resumeId, undo) => {
+  try { undo ? localStorage.setItem(undoKey(resumeId), JSON.stringify(undo)) : localStorage.removeItem(undoKey(resumeId)) } catch {}
 }
 
 const LI = /<li\b[^>]*>([\s\S]*?)<\/li>/gi

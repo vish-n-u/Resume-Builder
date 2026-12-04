@@ -42,7 +42,7 @@ const Switch = ({ on, tone, label, onChange }) => (
   </button>
 )
 
-const AutofitModal = ({ resumeId, token, missingKeywords, analysisKeywords, resumeData, profileData, setResumeData, onClose }) => {
+const AutofitModal = ({ resumeId, token, missingKeywords, analysisKeywords, resumeData, profileData, setResumeData, onApplied, onClose }) => {
   const posthog = usePostHog()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -99,6 +99,7 @@ const AutofitModal = ({ resumeId, token, missingKeywords, analysisKeywords, resu
   const apply = () => {
     const { data, applied, outdated } = applyAutofit(resumeData, picks)
     setResumeData(data)
+    onApplied?.({ before: resumeData, after: data, count: applied.length, scoreBefore: current, scoreAfter: scoreOf(data) })
     posthog?.capture('autofit_applied', {
       offered: suggestions.length,
       added: applied.length,
@@ -109,7 +110,7 @@ const AutofitModal = ({ resumeId, token, missingKeywords, analysisKeywords, resu
       score_before: current,
       score_after: projected,
     })
-    toast.success(`Added ${applied.length} change${applied.length === 1 ? '' : 's'}. Score is now ${scoreOf(data)}%.${outdated.length ? ` ${outdated.length} skipped because you edited those lines.` : ''}`)
+    toast.success(`Added ${applied.length} change${applied.length === 1 ? '' : 's'}. Score is now ${scoreOf(data)}%. You can undo this from the job match box.${outdated.length ? ` ${outdated.length} skipped because you edited those lines.` : ''}`)
     onClose()
   }
 
