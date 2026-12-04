@@ -1,5 +1,6 @@
 import { Award, Plus, Trash2 } from 'lucide-react';
 import React from 'react'
+import { toMonthInput, unpickableDate } from '../utils/dates'
 
 const CertificationsForm = ({ data = [], onChange }) => {
 
@@ -60,7 +61,10 @@ const updateCertification = (index, field, value)=>{
 
                         <input value={certification.issuer || ""} onChange={(e)=>updateCertification(index, "issuer", e.target.value)} type="text" placeholder="Issuing Organization" className="w-full min-w-0 px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring focus:ring-blue-500 focus:border-blue-500 outline-none"/>
 
-                        <input value={certification.date || ""} onChange={(e)=>updateCertification(index, "date", e.target.value)} type="month" className="w-full min-w-0 px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="Issue Date"/>
+                        <div className="min-w-0">
+                            <input value={toMonthInput(certification.date)} onChange={(e)=>updateCertification(index, "date", e.target.value)} type="month" className="w-full min-w-0 px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="Issue Date"/>
+                            {unpickableDate(certification.date) && <p className="mt-1 text-[11px] text-gray-500">Saved as “{unpickableDate(certification.date)}”. Pick a month to change it.</p>}
+                        </div>
 
                         <input value={certification.credential_id || ""} onChange={(e)=>updateCertification(index, "credential_id", e.target.value)} type="text" className="w-full min-w-0 px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="Credential ID (optional)"/>
                     </div>

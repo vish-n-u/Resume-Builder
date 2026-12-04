@@ -8,6 +8,7 @@ import { sanitizeHtml } from '../utils/sanitize'
 import SlowLoadPanel from '../components/admin/SlowLoadPanel'
 import { JourneyCell, JourneyDrawer } from '../components/admin/Journey'
 import { STAGE_FILTERS, isGuestEmail } from '../components/admin/journeyStages'
+import { formatResumeDate } from '../utils/dates'
 
 // Dates as day/month/year, e.g. 29/11/2026
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString('en-GB') : '')
@@ -454,7 +455,7 @@ const AdminDashboard = () => {
                               <p className='text-slate-500 text-xs'>{exp.company}</p>
                             </div>
                             <p className='text-xs text-slate-400 whitespace-nowrap ml-2'>
-                              {exp.start_date} - {exp.is_current ? 'Present' : exp.end_date}
+                              {formatResumeDate(exp.start_date)} - {exp.is_current ? 'Present' : formatResumeDate(exp.end_date)}
                             </p>
                           </div>
                           {exp.description && <div className='text-xs text-slate-600 mt-2 [&_ul]:list-disc [&_ul]:pl-5' dangerouslySetInnerHTML={{ __html: sanitizeHtml(exp.description) }} />}
@@ -479,7 +480,7 @@ const AdminDashboard = () => {
                               <p className='text-slate-500 text-xs'>{edu.institution}</p>
                             </div>
                             <div className='text-right ml-2'>
-                              {edu.graduation_date && <p className='text-xs text-slate-400'>{edu.graduation_date}</p>}
+                              {edu.graduation_date && <p className='text-xs text-slate-400'>{formatResumeDate(edu.graduation_date)}</p>}
                               {edu.gpa && <p className='text-xs text-slate-400'>GPA: {edu.gpa}</p>}
                             </div>
                           </div>
@@ -519,7 +520,7 @@ const AdminDashboard = () => {
                       {profileData.certifications.map((cert, i) => (
                         <div key={i} className='bg-slate-50 rounded-lg p-3'>
                           <p className='font-medium text-slate-800 text-sm'>{cert.name}</p>
-                          <p className='text-xs text-slate-500'>{cert.issuer}{cert.date && ` - ${cert.date}`}</p>
+                          <p className='text-xs text-slate-500'>{cert.issuer}{cert.date && ` - ${formatResumeDate(cert.date)}`}</p>
                           {cert.credential_id && <p className='text-xs text-slate-400'>ID: {cert.credential_id}</p>}
                         </div>
                       ))}

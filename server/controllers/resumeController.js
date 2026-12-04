@@ -2,6 +2,7 @@ import imagekit from "../configs/imageKit.js";
 import Resume from "../models/Resume.js";
 import DetailedResume from "../models/DetailedResume.js";
 import fs from 'fs';
+import { normalizeResumeDates } from '../utils/dates.js';
 
 const EDITABLE_RESUME_FIELDS = [
     'title', 'job_description', 'public', 'template', 'accent_color',
@@ -143,7 +144,7 @@ export const updateResume = async (req, res) =>{
        // Use findOneAndUpdate to ensure we're updating the correct user's resume
        const resume = await Resume.findOneAndUpdate(
            { _id: resumeId, userId: userId },
-           resumeDataCopy,
+           normalizeResumeDates(resumeDataCopy),
            { new: true }
        )
 

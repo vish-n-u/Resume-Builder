@@ -1,15 +1,8 @@
 import { Fragment } from "react";
 import { orderSections } from "./sectionOrder";
+import { formatResumeDate } from '../../utils/dates'
 
 const MinimalTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) => {
-    const formatDate = (dateStr) => {
-        if (!dateStr) return "";
-        const [year, month] = dateStr.split("-");
-        return new Date(year, month - 1).toLocaleDateString("en-US", {
-            year: "numeric",
-            month: "short"
-        });
-    };
 
     // Each reorderable section, rendered in the user's chosen order by renderSections
     const sections = {
@@ -35,7 +28,7 @@ const MinimalTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) 
                             <div className="flex justify-between items-baseline mb-1">
                                 <h3 className="text-[11pt] font-medium">{exp.position}</h3>
                                 <span className="text-[10pt] text-gray-500">
-                                    {formatDate(exp.start_date)} - {exp.is_current ? "Present" : formatDate(exp.end_date)}
+                                    {formatResumeDate(exp.start_date)} - {exp.is_current ? "Present" : formatResumeDate(exp.end_date)}
                                 </span>
                             </div>
                             <p className="text-[11pt] text-gray-600 mb-2">{exp.company}</p>
@@ -88,7 +81,7 @@ const MinimalTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) 
                                 {edu.gpa && <p className="text-[11pt] text-gray-500">GPA: {edu.gpa}</p>}
                             </div>
                             <span className="text-[10pt] text-gray-500">
-                                {formatDate(edu.graduation_date)}
+                                {formatResumeDate(edu.graduation_date)}
                             </span>
                         </div>
                     ))}
@@ -119,7 +112,7 @@ const MinimalTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) 
                         <div key={index}>
                             <h3 className="text-[11pt] font-medium">{cert.name}</h3>
                             {cert.issuer && <p className="text-[11pt] text-gray-600">{cert.issuer}</p>}
-                            {cert.date && <p className="text-[10pt] text-gray-500">{formatDate(cert.date)}</p>}
+                            {cert.date && <p className="text-[10pt] text-gray-500">{formatResumeDate(cert.date)}</p>}
                         </div>
                     ))}
                 </div>

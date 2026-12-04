@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken'
 import Resume from "../models/Resume.js";
 import DetailedResume from "../models/DetailedResume.js";
 import fs from 'fs';
+import { normalizeResumeDates } from '../utils/dates.js';
 
 const generateToken = (userId)=>{
     const token = jwt.sign({userId}, process.env.JWT_SECRET, {expiresIn: '7d'})
@@ -231,9 +232,9 @@ export const updateDefaultResumeData = async (req, res) => {
             return res.status(400).json({message: 'Missing required fields'})
         }
 
-        let parsedData = typeof defaultResumeData === 'string'
+        let parsedData = normalizeResumeDates(typeof defaultResumeData === 'string'
             ? JSON.parse(defaultResumeData)
-            : defaultResumeData;
+            : defaultResumeData);
 
         // Handle image upload if present
         if(req.file){

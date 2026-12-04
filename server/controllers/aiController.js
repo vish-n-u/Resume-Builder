@@ -3,6 +3,7 @@ import Resume from "../models/Resume.js";
 import DetailedResume from "../models/DetailedResume.js";
 import { createChatCompletion, MODELS } from "../configs/ai.js";
 import { buildPreferencesBlock, resolvePreferences } from "../utils/aiPreferences.js";
+import { normalizeResumeDates, DATE_FORMAT_RULE } from "../utils/dates.js";
 
 
 // Map errors to a response: OpenAI errors carry their HTTP status (e.g. 429), anything else is a server error
@@ -151,6 +152,7 @@ export const extractResumeData = async (resumeText) => {
         Instructions:-
         1) Provide the data in json structure, but dont add the type field, that is there to provide u the context in which the response for each field is expected.
         2) Extract as much information as possible including certifications and achievements if present.
+        3) ${DATE_FORMAT_RULE}
         `;
 
     const response = await createChatCompletion({
@@ -162,7 +164,7 @@ export const extractResumeData = async (resumeText) => {
         response_format: {type: 'json_object'}
     })
 
-    const parsedData = JSON.parse(response.choices[0].message.content)
+    const parsedData = normalizeResumeDates(JSON.parse(response.choices[0].message.content))
 
     return {
         professional_summary: parsedData.professional_summary || '',
@@ -579,7 +581,7 @@ Return the response in this exact JSON structure (include ALL keys even if empty
         cleanedData.project = detailedResume.project.slice(0, 3).map(plain)
     }
 
-    return await Resume.create(cleanedData);
+    return await Resume.create(normalizeResumeDates(cleanedData));
 };
 
 // HTTP handler wrapper for tailorResumeCore
@@ -865,11 +867,12 @@ CRITICAL RULES:
 8. If the request needs a fact that none of those sources contain, write a clear [bracketed placeholder] instead (e.g. "[% improvement]", "[tech stack]", "[project name]") so the user can fill it in. Never guess a plausible value.
 9. When the user asks to add something that already exists in their profile data, copy it from the profile rather than writing a new version.
 10. When modifying specific items, preserve the structure and other fields
+11. Never change dates, companies, job titles, institutions or contact details unless the request explicitly asks for it. ${DATE_FORMAT_RULE}
 
 RESUME DATA STRUCTURE:
 - professional_summary: String (1-3 sentences)
 - skills: Array of strings
-- experience: Array of objects with {company, position, start_date, end_date, description, is_current}
+- experience: Array of objects with {company, position, start_date, end_date, description, is_current} (dates "YYYY-MM")
 - project: Array of objects with {name, type, description}
 - education: Array of objects with {institution, degree, field, graduation_date, gpa}
 - certifications: Array of objects with {name, issuer, date, credential_id}
@@ -981,6 +984,8 @@ Remember:
             // For 'update' action (default), replace sections with AI-generated content
             generatedData = { ...currentResumeData, ...sections };
         }
+
+        generatedData = normalizeResumeDates(generatedData);
 
         return res.status(200).json({
             supported: true,

@@ -1,16 +1,9 @@
 import { Fragment } from "react";
 import { orderSections } from "./sectionOrder";
 import { Mail, Phone, MapPin, Linkedin, Globe } from "lucide-react";
+import { formatResumeDate } from '../../utils/dates'
 
 const CompactTemplate = ({ data, accentColor, sectionVisibility, sectionOrder }) => {
-	const formatDate = (dateStr) => {
-		if (!dateStr) return "";
-		const [year, month] = dateStr.split("-");
-		return new Date(year, month - 1).toLocaleDateString("en-US", {
-			year: "numeric",
-			month: "short"
-		});
-	};
 
 	// Each reorderable section, rendered in the user's chosen order by renderSections
 	const sections = {
@@ -48,7 +41,7 @@ const CompactTemplate = ({ data, accentColor, sectionVisibility, sectionOrder })
 							{edu.field && <p className="text-[11pt] text-gray-600 leading-tight">{edu.field}</p>}
 							<p className="text-[11pt] text-gray-600 leading-tight">{edu.institution}</p>
 							<div className="flex justify-between items-center text-[10pt] text-gray-500 mt-0.5">
-								<span>{formatDate(edu.graduation_date)}</span>
+								<span>{formatResumeDate(edu.graduation_date)}</span>
 								{edu.gpa && <span>GPA: {edu.gpa}</span>}
 							</div>
 						</div>
@@ -67,7 +60,7 @@ const CompactTemplate = ({ data, accentColor, sectionVisibility, sectionOrder })
 						<div key={index}>
 							<h3 className="text-[11pt] font-semibold leading-tight">{cert.name}</h3>
 							{cert.issuer && <p className="text-[11pt] text-gray-600 leading-tight">{cert.issuer}</p>}
-							{cert.date && <p className="text-[10pt] text-gray-500 leading-tight">{formatDate(cert.date)}</p>}
+							{cert.date && <p className="text-[10pt] text-gray-500 leading-tight">{formatResumeDate(cert.date)}</p>}
 						</div>
 					))}
 				</div>
@@ -95,7 +88,7 @@ const CompactTemplate = ({ data, accentColor, sectionVisibility, sectionOrder })
 							<div className="flex justify-between items-baseline mb-0.5">
 								<h3 className="text-[11pt] font-semibold text-gray-900">{exp.position}</h3>
 								<div className="text-[10pt] text-gray-500">
-									{formatDate(exp.start_date)} - {exp.is_current ? "Present" : formatDate(exp.end_date)}
+									{formatResumeDate(exp.start_date)} - {exp.is_current ? "Present" : formatResumeDate(exp.end_date)}
 								</div>
 							</div>
 							<p className="text-[11pt] font-medium mb-1" style={{ color: accentColor }}>{exp.company}</p>

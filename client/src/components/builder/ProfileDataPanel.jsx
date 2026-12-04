@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Award, Briefcase, CopyIcon, DatabaseIcon, FileText, FolderIcon, GraduationCap, Sparkles, Trophy } from 'lucide-react'
 import { sanitizeHtml } from '../../utils/sanitize'
+import { formatResumeDate } from '../../utils/dates'
 
 // Read-only view of the user's saved profile data, for copying content into the resume.
 // `compact` is the smaller layout used in the mobile drawer.
@@ -132,7 +133,7 @@ const ExperienceCard = ({ experience }) => {
           <h4 className='font-semibold text-gray-800'>{experience.position}</h4>
           <p className='text-sm text-gray-600'>{experience.company}</p>
           <p className='text-xs text-gray-500 mt-1'>
-            {experience.start_date} - {experience.is_current ? 'Present' : experience.end_date}
+            {formatResumeDate(experience.start_date)} - {experience.is_current ? 'Present' : formatResumeDate(experience.end_date)}
           </p>
         </div>
       </div>
@@ -147,7 +148,7 @@ const EducationCard = ({ education }) => {
       <h4 className='font-semibold text-gray-800'>{education.degree} {education.field && `in ${education.field}`}</h4>
       <p className='text-sm text-gray-600'>{education.institution}</p>
       <div className='flex gap-4 mt-1'>
-        {education.graduation_date && <p className='text-xs text-gray-500'>{education.graduation_date}</p>}
+        {education.graduation_date && <p className='text-xs text-gray-500'>{formatResumeDate(education.graduation_date)}</p>}
         {education.gpa && <p className='text-xs text-gray-500'>GPA: {education.gpa}</p>}
       </div>
     </div>
@@ -174,7 +175,7 @@ const CertificationCard = ({ certification }) => {
       <h4 className='font-semibold text-gray-800 text-sm'>{certification.name}</h4>
       <p className='text-sm text-gray-600'>{certification.issuer}</p>
       <div className='flex gap-4 mt-1'>
-        {certification.date && <p className='text-xs text-gray-500'>{certification.date}</p>}
+        {certification.date && <p className='text-xs text-gray-500'>{formatResumeDate(certification.date)}</p>}
         {certification.credential_id && <p className='text-xs text-gray-500'>ID: {certification.credential_id}</p>}
       </div>
     </div>

@@ -1,16 +1,9 @@
 import { Fragment } from "react";
 import { orderSections } from "./sectionOrder";
 import { Mail, Phone, MapPin, Linkedin, Globe } from "lucide-react";
+import { formatResumeDate } from '../../utils/dates'
 
 const ClassicTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) => {
-    const formatDate = (dateStr) => {
-        if (!dateStr) return "";
-        const [year, month] = dateStr.split("-");
-        return new Date(year, month - 1).toLocaleDateString("en-US", {
-            year: "numeric",
-            month: "short"
-        });
-    };
 
     // Each reorderable section, rendered in the user's chosen order by renderSections
     const sections = {
@@ -42,7 +35,7 @@ const ClassicTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) 
                                     <p className="text-[11pt] text-gray-700 font-medium">{exp.company}</p>
                                 </div>
                                 <div className="text-right text-[10pt] text-gray-600">
-                                    <p>{formatDate(exp.start_date)} - {exp.is_current ? "Present" : formatDate(exp.end_date)}</p>
+                                    <p>{formatResumeDate(exp.start_date)} - {exp.is_current ? "Present" : formatResumeDate(exp.end_date)}</p>
                                 </div>
                             </div>
                             {exp.description && (
@@ -96,7 +89,7 @@ const ClassicTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) 
                                 {edu.gpa && <p className="text-[11pt] text-gray-600">GPA: {edu.gpa}</p>}
                             </div>
                             <div className="text-[10pt] text-gray-600">
-                                <p>{formatDate(edu.graduation_date)}</p>
+                                <p>{formatResumeDate(edu.graduation_date)}</p>
                             </div>
                         </div>
                     ))}
@@ -131,7 +124,7 @@ const ClassicTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) 
                         <div key={index} className="border-l-3 pl-4" style={{ borderColor: accentColor }}>
                             <h3 className="text-[11pt] font-semibold text-gray-900">{cert.name}</h3>
                             {cert.issuer && <p className="text-[11pt] text-gray-700">{cert.issuer}</p>}
-                            {cert.date && <p className="text-[10pt] text-gray-600">{formatDate(cert.date)}</p>}
+                            {cert.date && <p className="text-[10pt] text-gray-600">{formatResumeDate(cert.date)}</p>}
                         </div>
                     ))}
                 </div>

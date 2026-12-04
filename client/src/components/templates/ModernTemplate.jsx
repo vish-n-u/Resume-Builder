@@ -1,16 +1,9 @@
 import { Fragment } from "react";
 import { orderSections } from "./sectionOrder";
 import { Mail, Phone, MapPin, Linkedin, Globe } from "lucide-react";
+import { formatResumeDate } from '../../utils/dates'
 
 const ModernTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) => {
-	const formatDate = (dateStr) => {
-		if (!dateStr) return "";
-		const [year, month] = dateStr.split("-");
-		return new Date(year, month - 1).toLocaleDateString("en-US", {
-			year: "numeric",
-			month: "short"
-		});
-	};
 
 	// Each reorderable section, rendered in the user's chosen order by renderSections
 	const sections = {
@@ -43,7 +36,7 @@ const ModernTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) =
 									<p className="text-[11pt] font-medium" style={{ color: accentColor }}>{exp.company}</p>
 								</div>
 								<div className="text-[10pt] text-gray-500 bg-gray-100 px-3 py-1 rounded">
-									{formatDate(exp.start_date)} - {exp.is_current ? "Present" : formatDate(exp.end_date)}
+									{formatResumeDate(exp.start_date)} - {exp.is_current ? "Present" : formatResumeDate(exp.end_date)}
 								</div>
 							</div>
 							{exp.description && (
@@ -100,7 +93,7 @@ const ModernTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) =
 							</h3>
 							<p className="text-[11pt]" style={{ color: accentColor }}>{edu.institution}</p>
 							<div className="flex justify-between items-center text-[10pt] text-gray-600">
-								<span>{formatDate(edu.graduation_date)}</span>
+								<span>{formatResumeDate(edu.graduation_date)}</span>
 								{edu.gpa && <span>GPA: {edu.gpa}</span>}
 							</div>
 						</div>
@@ -140,7 +133,7 @@ const ModernTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) =
 						<div key={index} className="relative pl-6 border-l border-gray-200">
 							<h3 className="text-[11pt] font-medium text-gray-900">{cert.name}</h3>
 							{cert.issuer && <p className="text-[11pt] font-medium" style={{ color: accentColor }}>{cert.issuer}</p>}
-							{cert.date && <p className="text-[10pt] text-gray-500">{formatDate(cert.date)}</p>}
+							{cert.date && <p className="text-[10pt] text-gray-500">{formatResumeDate(cert.date)}</p>}
 						</div>
 					))}
 				</div>

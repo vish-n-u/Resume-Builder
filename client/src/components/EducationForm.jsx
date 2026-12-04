@@ -1,5 +1,6 @@
 import { GraduationCap, Plus, Trash2 } from 'lucide-react';
 import React from 'react'
+import { toMonthInput, unpickableDate } from '../utils/dates'
 
 const EducationForm = ({ data, onChange }) => {
 
@@ -63,7 +64,10 @@ const updateEducation = (index, field, value)=>{
 
                         <input value={education.field || ""} onChange={(e)=>updateEducation(index, "field", e.target.value)} type="text" className="w-full min-w-0 px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="Field of Study"/>
 
-                        <input value={education.graduation_date || ""} onChange={(e)=>updateEducation(index, "graduation_date", e.target.value)} type="month" className="w-full min-w-0 px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring focus:ring-blue-500 focus:border-blue-500 outline-none"/>
+                        <div className="min-w-0">
+                            <input value={toMonthInput(education.graduation_date)} onChange={(e)=>updateEducation(index, "graduation_date", e.target.value)} type="month" className="w-full min-w-0 px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring focus:ring-blue-500 focus:border-blue-500 outline-none"/>
+                            {unpickableDate(education.graduation_date) && <p className="mt-1 text-[11px] text-gray-500">Saved as “{unpickableDate(education.graduation_date)}”. Pick a month to change it.</p>}
+                        </div>
                     </div>
 
                     <input value={education.gpa || ""} onChange={(e)=>updateEducation(index, "gpa", e.target.value)} type="text" className="w-full min-w-0 px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="GPA (optional)"/>

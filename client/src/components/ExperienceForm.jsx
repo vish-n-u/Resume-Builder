@@ -5,6 +5,7 @@ import api from '../configs/api'
 import toast from 'react-hot-toast'
 import QuillEditor from './QuillTextEditor'
 import RegenerateButton from './RegenerateButton'
+import { toMonthInput, unpickableDate, isPresentWord } from '../utils/dates'
 
 const ExperienceForm = ({ data, onChange, jobDescription }) => {
 
@@ -160,13 +161,19 @@ const updateExperience = (index, field, value)=>{
 
                         <input value={experience.position || ""} onChange={(e)=>updateExperience(index, "position", e.target.value)} type="text" placeholder="Job Title" className="w-full min-w-0 px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring focus:ring-blue-500 focus:border-blue-500 outline-none"/>
 
-                        <input value={experience.start_date || ""} onChange={(e)=>updateExperience(index, "start_date", e.target.value)} type="month" className="w-full min-w-0 px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring focus:ring-blue-500 focus:border-blue-500 outline-none"/>
+                        <div className="min-w-0">
+                            <input value={toMonthInput(experience.start_date)} onChange={(e)=>updateExperience(index, "start_date", e.target.value)} type="month" className="w-full min-w-0 px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring focus:ring-blue-500 focus:border-blue-500 outline-none"/>
+                            {unpickableDate(experience.start_date) && <p className="mt-1 text-[11px] text-gray-500">Saved as “{unpickableDate(experience.start_date)}”. Pick a month to change it.</p>}
+                        </div>
 
-                        <input value={experience.end_date || ""} onChange={(e)=>updateExperience(index, "end_date", e.target.value)} type="month" disabled={experience.is_current} className="w-full min-w-0 px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring focus:ring-blue-500 focus:border-blue-500 outline-none disabled:bg-gray-100"/>
+                        <div className="min-w-0">
+                            <input value={toMonthInput(experience.end_date)} onChange={(e)=>updateExperience(index, "end_date", e.target.value)} type="month" disabled={experience.is_current || isPresentWord(experience.end_date)} className="w-full min-w-0 px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring focus:ring-blue-500 focus:border-blue-500 outline-none disabled:bg-gray-100"/>
+                            {!experience.is_current && unpickableDate(experience.end_date) && <p className="mt-1 text-[11px] text-gray-500">Saved as “{unpickableDate(experience.end_date)}”. Pick a month to change it.</p>}
+                        </div>
                     </div>
 
                     <label className='flex items-center gap-2'>
-                        <input type="checkbox" checked={experience.is_current || false} onChange={(e)=>{updateExperience(index, "is_current", e.target.checked ? true : false); }} className='rounded border-gray-300 text-blue-600 focus:ring-blue-500'/>
+                        <input type="checkbox" checked={experience.is_current || isPresentWord(experience.end_date)} onChange={(e)=>{ const updated = [...data]; updated[index] = { ...updated[index], is_current: e.target.checked, ...(isPresentWord(updated[index].end_date) ? { end_date: '' } : {}) }; onChange(updated) }} className='rounded border-gray-300 text-blue-600 focus:ring-blue-500'/>
                         <span className='text-sm text-gray-700'>Currently working here</span>
                     </label>
 

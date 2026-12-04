@@ -1,5 +1,6 @@
 import { Trophy, Plus, Trash2 } from 'lucide-react';
 import React from 'react'
+import { toMonthInput, unpickableDate } from '../utils/dates'
 
 const AchievementsForm = ({ data = [], onChange }) => {
 
@@ -59,7 +60,10 @@ const updateAchievement = (index, field, value)=>{
 
                         <textarea value={achievement.description || ""} onChange={(e)=>updateAchievement(index, "description", e.target.value)} placeholder="Description of your achievement" className="w-full min-w-0 px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring focus:ring-blue-500 focus:border-blue-500 outline-none resize-none" rows={3}/>
 
-                        <input value={achievement.date || ""} onChange={(e)=>updateAchievement(index, "date", e.target.value)} type="month" className="w-full min-w-0 px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="Date"/>
+                        <div className="min-w-0">
+                            <input value={toMonthInput(achievement.date)} onChange={(e)=>updateAchievement(index, "date", e.target.value)} type="month" className="w-full min-w-0 px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="Date"/>
+                            {unpickableDate(achievement.date) && <p className="mt-1 text-[11px] text-gray-500">Saved as “{unpickableDate(achievement.date)}”. Pick a month to change it.</p>}
+                        </div>
 
                     </div>
 
