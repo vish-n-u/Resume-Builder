@@ -747,7 +747,7 @@ export const applyPromptOperations = (current, ops, userPrompt) => {
         data[key] = list
     }
 
-    return { data: normalizeResumeDates(data), kept }
+    return { data: normalizeResumeDates(data), kept, allowRemoval }
 }
 
 export const handleCustomPrompt = async (req, res) => {
@@ -857,8 +857,12 @@ ${JSON.stringify(profileFacts, null, 2)}` : ''}`;
             });
         }
 
-        const { data: generatedData, kept } = applyPromptOperations(currentResumeData, ops, userPrompt);
-        const changes = (Array.isArray(ops.changes) ? ops.changes : []).filter(c => typeof c === 'string' && c.trim()).slice(0, 10);
+        const { data: generatedData, kept, allowRemoval } = applyPromptOperations(currentResumeData, ops, userPrompt);
+        // Removals are skipped unless asked for, so drop any change line that claims one
+        const changes = (Array.isArray(ops.changes) ? ops.changes : [])
+            .filter(c => typeof c === 'string' && c.trim())
+            .filter(c => allowRemoval || !/\b(remov|delet|drop|cut|trimm)/i.test(c))
+            .slice(0, 10);
 
         return res.status(200).json({
             supported: true,
