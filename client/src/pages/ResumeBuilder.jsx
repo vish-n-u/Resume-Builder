@@ -11,6 +11,7 @@ import ProfileDataPanel from '../components/builder/ProfileDataPanel'
 import { BottomDrawer, ColorSheet, MobileActionMenu, SectionOrderSheet, TemplateSheet } from '../components/builder/MobileSheets'
 import SectionTabs from '../components/builder/SectionTabs'
 import JobMatchPanel from '../components/builder/JobMatchPanel'
+import AiPromptUndoBar, { loadAiPromptUndo, saveAiPromptUndo, makeAiPromptUndo } from '../components/builder/AiPromptUndoBar'
 import { SectionOrderButton } from '../components/builder/SectionOrderList'
 import useResumeSave from '../components/builder/useResumeSave'
 import { BUILDER_SECTIONS, DEFAULT_SECTION_VISIBILITY } from '../components/builder/sections'
@@ -51,6 +52,9 @@ const ResumeBuilder = ({ initialData = null, onClose = null }) => {
   const [showProfileData, setShowProfileData] = useState(false)
   const [defaultResumeData, setDefaultResumeData] = useState(null)
   const [showCustomPrompt, setShowCustomPrompt] = useState(false)
+  // Last AI Prompt edit for this resume, kept so it can be undone (survives a reload)
+  const [aiPromptUndo, setAiPromptUndoState] = useState(() => loadAiPromptUndo(resumeId))
+  const setAiPromptUndo = (value) => { setAiPromptUndoState(value); saveAiPromptUndo(resumeId, value) }
   const [isRequirementsModalOpen, setIsRequirementsModalOpen] = useState(false)
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false)
   const [isFabMenuOpen, setIsFabMenuOpen] = useState(false)
@@ -365,6 +369,7 @@ const ResumeBuilder = ({ initialData = null, onClose = null }) => {
                 </div>
               </div>
 
+              <AiPromptUndoBar undo={aiPromptUndo} resumeData={resumeData} setResumeData={setResumeData} onDone={() => setAiPromptUndo(null)} />
               <JobMatchPanel resumeId={resumeId} token={token} resumeData={resumeData} profileData={defaultResumeData} setResumeData={setResumeData} />
 
               {/* Toggle between Resume Preview and Profile Data */}
@@ -393,6 +398,7 @@ const ResumeBuilder = ({ initialData = null, onClose = null }) => {
         onClose={() => setShowCustomPrompt(false)}
         resumeData={resumeData}
         setResumeData={setResumeData}
+        onApplied={(before, after, changes) => setAiPromptUndo(makeAiPromptUndo(before, after, changes))}
       />
 
       <JobRequirementsModal
