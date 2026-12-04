@@ -6,7 +6,9 @@ import { usePostHog } from 'posthog-js/react'
 // The content AI Prompt can change. Undo puts back only these, so template/colour changes stay.
 export const AI_PROMPT_FIELDS = ['professional_summary', 'skills', 'experience', 'project', 'education', 'certifications', 'achievements', 'custom_sections']
 const pick = (data) => Object.fromEntries(AI_PROMPT_FIELDS.map(f => [f, data?.[f] ?? (f === 'professional_summary' ? '' : [])]))
-const same = (a, b) => JSON.stringify(pick(a)) === JSON.stringify(pick(b))
+// Ignore database ids: saving gives new items an _id, which isn't an edit by the user
+const noIds = (k, v) => (k === '_id' ? undefined : v)
+const same = (a, b) => JSON.stringify(pick(a), noIds) === JSON.stringify(pick(b), noIds)
 const key = (resumeId) => `aiprompt_undo_${resumeId}`
 
 export const loadAiPromptUndo = (resumeId) => {

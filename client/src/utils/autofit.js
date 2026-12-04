@@ -6,7 +6,8 @@
 const UNDO_FIELDS = ['skills', 'experience', 'project']
 const undoKey = (resumeId) => `autofit_undo_${resumeId}`
 export const pickUndoFields = (data) => Object.fromEntries(UNDO_FIELDS.map(f => [f, data?.[f] ?? []]))
-export const sameUndoFields = (a, b) => JSON.stringify(pickUndoFields(a)) === JSON.stringify(pickUndoFields(b))
+const noIds = (k, v) => (k === '_id' ? undefined : v) // saving adds _ids; not a user edit
+export const sameUndoFields = (a, b) => JSON.stringify(pickUndoFields(a), noIds) === JSON.stringify(pickUndoFields(b), noIds)
 export const loadAutofitUndo = (resumeId) => {
   try { return JSON.parse(localStorage.getItem(undoKey(resumeId)) || 'null') } catch { return null }
 }
