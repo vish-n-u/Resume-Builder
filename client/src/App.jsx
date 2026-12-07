@@ -15,6 +15,7 @@ import api from './configs/api'
 import { login, setLoading } from './app/features/authSlice'
 import {Toaster} from 'react-hot-toast'
 import { usePostHog } from 'posthog-js/react'
+import toast from 'react-hot-toast'
 
 const App = () => {
 
@@ -37,8 +38,15 @@ const App = () => {
         dispatch(setLoading(false))
       }
     } catch (error) {
+      // Old session in the retired shared guest account: sign out and open the sign-up form
+      if (error?.response?.data?.code === 'GUEST_RETIRED') {
+        localStorage.removeItem('token')
+        posthog?.capture('retired_guest_signed_out')
+        posthog?.reset()
+        window.history.replaceState(null, '', '/app?state=register')
+        toast("Guest access has ended. Sign up free to keep using Flower Resume. It takes 30 seconds.", { icon: '🌻', duration: 8000 })
+      }
       dispatch(setLoading(false))
-      // Error fetching user
     }
   }
 

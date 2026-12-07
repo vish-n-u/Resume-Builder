@@ -5,6 +5,7 @@ import Resume from "../models/Resume.js";
 import DetailedResume from "../models/DetailedResume.js";
 import fs from 'fs';
 import { normalizeResumeDates } from '../utils/dates.js';
+import { RETIRED_GUEST_EMAIL } from '../middlewares/authMiddleware.js';
 
 const generateToken = (userId)=>{
     const token = jwt.sign({userId}, process.env.JWT_SECRET, {expiresIn: '7d'})
@@ -51,12 +52,15 @@ export const loginUser = async (req, res) => {
     try {
         const { email, password} = req.body;
 
+        if (String(email || '').trim().toLowerCase() === RETIRED_GUEST_EMAIL) {
+            return res.status(403).json({message: "Guest access has ended. Please sign up, it's free.", code: 'GUEST_RETIRED'})
+        }
+
         // check if user exists
         const user = await User.findOne({email})
         if(!user){
             return res.status(400).json({message: 'Invalid email or password'})
         }
-        console.log("user==>",user)
 
         // check if password is correct
         if(!user.comparePassword(password)){

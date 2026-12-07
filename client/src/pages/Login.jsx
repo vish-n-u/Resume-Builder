@@ -15,11 +15,9 @@ const Login = () => {
   const urlState = query.get('state')
   const [state, setState] = React.useState(urlState || "login")
     const [isLoading, setIsLoading] = React.useState(false)
-    const [isGuestLoading, setIsGuestLoading] = React.useState(false)
     const [showServerMsg, setShowServerMsg] = React.useState(false)
     const serverMsgTimer = React.useRef(null)
     useSlowLoadTracking(state === 'login' ? 'login' : 'signup', isLoading)
-    useSlowLoadTracking('guest_login', isGuestLoading)
 
     const startServerMsg = () => {
         setShowServerMsg(false)
@@ -61,28 +59,6 @@ const Login = () => {
         setFormData(prev => ({ ...prev, [name]: value }))
     }
 
-    const handleGuestLogin = async (e) => {
-        e.preventDefault()
-        setIsGuestLoading(true)
-        startServerMsg()
-        const guestCredentials = {
-            email: 'guest@gmail.com',
-            password: 'abcd1234'
-        }
-        try {
-            const { data } = await api.post('/api/users/login', guestCredentials)
-            dispatch(login(data))
-            localStorage.setItem('token', data.token)
-            posthog?.identify(data.user._id, { email: data.user.email, name: data.user.name })
-            posthog?.capture('user_logged_in', { method: 'guest' })
-            toast.success(data.message)
-        } catch (error) {
-            toast(error?.response?.data?.message || error.message)
-        } finally {
-            setIsGuestLoading(false)
-            clearServerMsg()
-        }
-    }
   return (
     <div className='flex items-center justify-center min-h-screen bg-gray-50 px-4 py-8'>
       <form onSubmit={handleSubmit} className="w-full max-w-[350px] text-center border border-gray-300/60 rounded-2xl px-6 sm:px-8 bg-white">
@@ -105,16 +81,10 @@ const Login = () => {
                 <div className="mt-4 text-left text-yellow-600">
                     <button className="text-xs sm:text-sm" type="reset">Forget password?</button>
                 </div>
-                <button type="submit" disabled={isLoading || isGuestLoading} className="mt-2 w-full h-10 sm:h-11 rounded-full text-white bg-yellow-500 hover:bg-yellow-600 transition-colors text-sm sm:text-base active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                <button type="submit" disabled={isLoading} className="mt-2 w-full h-10 sm:h-11 rounded-full text-white bg-yellow-500 hover:bg-yellow-600 transition-colors text-sm sm:text-base active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
                     {isLoading && <Loader2 className="size-4 animate-spin" />}
                     {state === "login" ? "Login" : "Sign up"}
                 </button>
-                {state === "login" && (
-                    <button type="button" onClick={handleGuestLogin} disabled={isLoading || isGuestLoading} className="mt-3 w-full h-10 sm:h-11 rounded-full text-yellow-600 bg-white border-2 border-yellow-500 hover:bg-yellow-50 transition-colors text-sm sm:text-base active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
-                        {isGuestLoading && <Loader2 className="size-4 animate-spin" />}
-                        Login as Guest
-                    </button>
-                )}
                 <p onClick={() => setState(prev => prev === "login" ? "register" : "login")} className="text-gray-500 text-xs sm:text-sm mt-3 mb-8 sm:mb-11 cursor-pointer">{state === "login" ? "Don't have an account?" : "Already have an account?"} <a href="#" className="text-yellow-600 hover:underline">click here</a></p>
             </form>
       {showServerMsg && (
