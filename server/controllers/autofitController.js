@@ -30,7 +30,8 @@ HOW TO ADD A KEYWORD
 - Wrap ONLY the words you added or changed in [[double brackets]], e.g. "ran video jobs on [[Bull (BullMQ)]] + Redis queues". Do not bracket anything that was already there.
 - Never invent numbers, team sizes, employers, titles, dates, degrees or certifications.
 - One suggestion per bullet. If several keywords fit the same bullet, cover them together ("keywords" lists all of them).
-- The rewritten bullet must read as one natural sentence a person would write. Rephrase the joins if needed, but never chain clauses with "and ... and ..." or tack a keyword on at the end.
+- The rewritten bullet must read as one natural sentence a person would write. Rephrase the joins if needed, but never chain clauses with "and ... and ...".
+- Never tack a keyword onto the end of a bullet ("...to production with Agile delivery", "...bugs through root cause analysis") or bolt on a phrase that doesn't change what the bullet says. If the keyword can't become a real detail of the work, suggest it for the skills list instead.
 - action "rewrite" changes an existing bullet (give "bullet_index"). action "add" writes one new bullet for an item, only when no existing bullet is related but the role/project clearly is.
 
 TWO VERSIONS FOR BULLETS
