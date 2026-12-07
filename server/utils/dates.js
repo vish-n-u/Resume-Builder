@@ -85,3 +85,31 @@ export const normalizeResumeDates = (data) => {
 
 // Instruction text for AI steps that write resume dates
 export const DATE_FORMAT_RULE = 'Dates: write every date as "YYYY-MM" (e.g. "2024-07"), or "YYYY" if the month is unknown. For a current role set is_current to true and leave end_date empty. Never write "Present" or month names in date fields.'
+
+// Sort key for a "YYYY-MM" / "YYYY" date: year-only counts as the end of that year. '' if unreadable.
+const sortKey = (value) => {
+  const n = normalizeDate(value)
+  if (/^\d{4}-\d{2}$/.test(n)) return n
+  if (/^\d{4}$/.test(n)) return `${n}-12`
+  return ''
+}
+
+// Newest first, the order recruiters expect: current roles first, then by end date, then start date.
+// Items with no readable dates keep their place relative to each other, after the dated ones.
+export const sortNewestFirst = (items, { end = 'end_date', start = 'start_date', current = 'is_current' } = {}) => {
+  if (!Array.isArray(items)) return items
+  const keyOf = (item) => {
+    const isCurrent = !!item?.[current] || isPresentWord(item?.[end])
+    const e = isCurrent ? '9999-99' : sortKey(item?.[end]) || sortKey(item?.[start])
+    return [e, sortKey(item?.[start])]
+  }
+  return items
+    .map((item, i) => ({ item, i, k: keyOf(item) }))
+    .sort((a, b) => {
+      if (!a.k[0] !== !b.k[0]) return a.k[0] ? -1 : 1
+      if (a.k[0] !== b.k[0]) return a.k[0] < b.k[0] ? 1 : -1
+      if (a.k[1] !== b.k[1]) return a.k[1] < b.k[1] ? 1 : -1
+      return a.i - b.i
+    })
+    .map(x => x.item)
+}

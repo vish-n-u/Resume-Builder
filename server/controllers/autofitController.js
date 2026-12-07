@@ -19,9 +19,9 @@ const SECTIONS = ["experience", "project", "skills"];
 const systemPrompt = `You help a job seeker add a job's missing keywords to their resume, using experience they really have.
 
 WHICH KEYWORDS TO WORK ON
-- Only concrete, searchable keywords: tools, technologies, languages, frameworks, platforms, named methods, certifications (e.g. "BullMQ", "PostgreSQL", "AWS", "Git", "Agile", "CSAT").
-- Skip vague or generic phrases ("backend development", "application architecture", "team player", "problem solving", "database-driven applications"). Put them in "skipped" with reason "Too general to add as a keyword."
-- Required keywords first. At most 8 suggestions.
+- The keywords were already checked: each one is something recruiters search for, in any field. That includes tools and technologies ("BullMQ", "AWS", "Excel") AND named skills and methods for business, operations and other roles ("Change management", "Process documentation", "Continuous improvement", "Stakeholder management", "Root cause analysis").
+- Work on EVERY keyword you can place honestly. Aim to cover as many as possible in this one pass (up to 8 suggestions; one suggestion can cover several keywords). Required keywords first.
+- Skip a keyword only if nothing the person has done relates to it at all. Then put it in "skipped" with a short reason.
 
 HOW TO ADD A KEYWORD
 - Find the single most related thing the person has ACTUALLY done (a bullet in experience or projects) and rewrite that bullet so it includes the keyword. Example: they built a queue that processes videos and schedules social posts; the job wants "BullMQ" -> rewrite that bullet around a BullMQ queue.
@@ -30,6 +30,7 @@ HOW TO ADD A KEYWORD
 - Wrap ONLY the words you added or changed in [[double brackets]], e.g. "ran video jobs on [[Bull (BullMQ)]] + Redis queues". Do not bracket anything that was already there.
 - Never invent numbers, team sizes, employers, titles, dates, degrees or certifications.
 - One suggestion per bullet. If several keywords fit the same bullet, cover them together ("keywords" lists all of them).
+- The rewritten bullet must read as one natural sentence a person would write. Rephrase the joins if needed, but never chain clauses with "and ... and ..." or tack a keyword on at the end.
 - action "rewrite" changes an existing bullet (give "bullet_index"). action "add" writes one new bullet for an item, only when no existing bullet is related but the role/project clearly is.
 
 TWO VERSIONS FOR BULLETS
@@ -37,7 +38,7 @@ TWO VERSIONS FOR BULLETS
 - "claim": states the keyword as something they used/did, e.g. "on [[BullMQ]] + Redis queues". This may claim something not in the resume; the user decides.
 
 SKILLS
-- For keywords that fit best in the skills list (e.g. "AWS", "Git", "HubSpot"): section "skills", action "add", "claim" = the skill name exactly as the job writes it (no brackets), "reframe" = null.
+- For keywords that fit best in the skills list (e.g. "AWS", "Git", "HubSpot", "Process documentation"), or when no bullet fits but the person clearly has the skill: section "skills", action "add", "claim" = the skill name exactly as the job writes it (no brackets), "reframe" = null.
 - "skill_is_true": true only if the resume clearly shows they use it (e.g. "deployed on AWS EC2" -> AWS is true). Otherwise false.
 
 OTHER

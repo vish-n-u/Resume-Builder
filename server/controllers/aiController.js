@@ -3,7 +3,7 @@ import Resume from "../models/Resume.js";
 import DetailedResume from "../models/DetailedResume.js";
 import { createChatCompletion, MODELS } from "../configs/ai.js";
 import { buildPreferencesBlock, resolvePreferences } from "../utils/aiPreferences.js";
-import { normalizeResumeDates, DATE_FORMAT_RULE } from "../utils/dates.js";
+import { normalizeResumeDates, DATE_FORMAT_RULE, sortNewestFirst } from "../utils/dates.js";
 
 
 // Map errors to a response: OpenAI errors carry their HTTP status (e.g. 429), anything else is a server error
@@ -436,7 +436,7 @@ CRITICAL RULES:
 3. If a required JD skill is not in the user data, omit it — do not try to fill that gap.
 4. Use minimal HTML formatting (<b>, <i>, <u>, <ul>, <ol>, <li>, <a href>) to enhance readability. Do not overuse formatting.
 5. PRESERVE ALL LINKS: keep every <a href> in descriptions exactly as it appears in the original.
-6. Include EVERY experience entry (reorder by relevance).
+6. Include EVERY experience entry. The app shows jobs newest first, so show relevance through each job's bullets, not by reordering jobs.
 7. Include EVERY education entry.
 
 CONTENT GUIDANCE:
@@ -568,9 +568,10 @@ Return the response in this exact JSON structure (include ALL keys even if empty
         skills: Array.isArray(tailoredData.skills) && tailoredData.skills.length ? tailoredData.skills : (detailedResume.skills || []),
         // Contact details always come from the profile, never from the model
         personal_info: plain(detailedResume.personal_info) || {},
-        experience: mergeFromSource(tailoredData.experience, detailedResume.experience, ['description'], true),
+        // Jobs and education always newest first (recruiters expect it); relevance is shown through the bullets
+        experience: sortNewestFirst(mergeFromSource(tailoredData.experience, detailedResume.experience, ['description'], true)),
         project: mergeFromSource(tailoredData.project, detailedResume.project, ['description']),
-        education: mergeFromSource(tailoredData.education, detailedResume.education, [], true),
+        education: sortNewestFirst(mergeFromSource(tailoredData.education, detailedResume.education, [], true), { end: 'graduation_date', start: 'graduation_date', current: '_none' }),
         certifications: mergeFromSource(tailoredData.certifications, detailedResume.certifications),
         achievements: mergeFromSource(tailoredData.achievements, detailedResume.achievements, ['description']),
         custom_sections: mergeFromSource(tailoredData.custom_sections, detailedResume.custom_sections, ['content'])
