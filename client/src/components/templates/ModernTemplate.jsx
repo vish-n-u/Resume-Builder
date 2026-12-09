@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { orderSections } from "./sectionOrder";
 import { Mail, Phone, MapPin, Linkedin, Globe } from "lucide-react";
-import { formatResumeDate } from '../../utils/dates'
+import { formatResumeDate, sortNewestFirst, sortEducationNewestFirst } from '../../utils/dates'
 
 const ModernTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) => {
 
@@ -27,7 +27,7 @@ const ModernTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) =
 				</h2>
 
 				<div className="space-y-1.5">
-					{data.experience.map((exp, index) => (
+					{sortNewestFirst(data.experience).map((exp, index) => (
 						<div key={index} className="experience-item relative pl-6 border-l border-gray-200">
 
 							<div className="flex justify-between items-start mb-1">
@@ -86,7 +86,7 @@ const ModernTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) =
 				</h2>
 
 				<div className="space-y-1.5">
-					{data.education.map((edu, index) => (
+					{sortEducationNewestFirst(data.education).map((edu, index) => (
 						<div key={index} className="education-item">
 							<h3 className="text-[11pt] font-semibold text-gray-900">
 								{edu.degree} {edu.field && `in ${edu.field}`}

@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { orderSections } from "./sectionOrder";
-import { formatResumeDate } from '../../utils/dates'
+import { formatResumeDate, sortNewestFirst, sortEducationNewestFirst } from '../../utils/dates'
 
 const MinimalTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) => {
 
@@ -23,7 +23,7 @@ const MinimalTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) 
                 </h2>
 
                 <div className="space-y-1.5">
-                    {data.experience.map((exp, index) => (
+                    {sortNewestFirst(data.experience).map((exp, index) => (
                         <div key={index} className="experience-item">
                             <div className="flex justify-between items-baseline mb-1">
                                 <h3 className="text-[11pt] font-medium">{exp.position}</h3>
@@ -71,7 +71,7 @@ const MinimalTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) 
                 </h2>
 
                 <div className="space-y-1.5">
-                    {data.education.map((edu, index) => (
+                    {sortEducationNewestFirst(data.education).map((edu, index) => (
                         <div key={index} className="education-item flex justify-between items-baseline">
                             <div>
                                 <h3 className="text-[11pt] font-medium">

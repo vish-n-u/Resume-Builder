@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { orderSections } from "./sectionOrder";
 import { Mail, Phone, MapPin } from "lucide-react";
-import { formatResumeDate } from '../../utils/dates'
+import { formatResumeDate, sortNewestFirst, sortEducationNewestFirst } from '../../utils/dates'
 
 const MinimalImageTemplate = ({ data, accentColor,sectionVisibility, sectionOrder }) => {
 
@@ -14,7 +14,7 @@ const MinimalImageTemplate = ({ data, accentColor,sectionVisibility, sectionOrde
                     EDUCATION
                 </h2>
                 <div className="space-y-1.5 text-[11pt]">
-                    {data.education.map((edu, index) => (
+                    {sortEducationNewestFirst(data.education).map((edu, index) => (
                         <div key={index} className="education-item">
                             <p className="font-semibold uppercase">{edu.degree}</p>
                             <p className="text-zinc-600">{edu.institution}</p>
@@ -58,7 +58,7 @@ const MinimalImageTemplate = ({ data, accentColor,sectionVisibility, sectionOrde
                     EXPERIENCE
                 </h2>
                 <div className="space-y-1.5 mb-1.5">
-                    {data.experience.map((exp, index) => (
+                    {sortNewestFirst(data.experience).map((exp, index) => (
                         <div key={index} className="experience-item">
                             <div className="flex justify-between items-center">
                                 <h3 className="text-[11pt] font-semibold text-zinc-900">

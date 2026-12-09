@@ -107,3 +107,32 @@ export const unpickableDate = (value) => {
   const n = normalizeDate(value)
   return n && !/^\d{4}-\d{2}$/.test(n) ? n : ''
 }
+
+// Newest first, the order recruiters expect: current roles first, then by end date, then start date.
+// Year-only dates count as the end of that year; undated items keep their order, after dated ones.
+// Keep in sync with server/utils/dates.js.
+const sortKey = (value) => {
+  const n = normalizeDate(value)
+  if (/^\d{4}-\d{2}$/.test(n)) return n
+  if (/^\d{4}$/.test(n)) return `${n}-12`
+  return ''
+}
+export const sortNewestFirst = (items, { end = 'end_date', start = 'start_date', current = 'is_current' } = {}) => {
+  if (!Array.isArray(items)) return items
+  const keyOf = (item) => {
+    const isCurrent = !!item?.[current] || isPresentWord(item?.[end])
+    const e = isCurrent ? '9999-99' : sortKey(item?.[end]) || sortKey(item?.[start])
+    return [e, sortKey(item?.[start])]
+  }
+  return items
+    .map((item, i) => ({ item, i, k: keyOf(item) }))
+    .sort((a, b) => {
+      if (!a.k[0] !== !b.k[0]) return a.k[0] ? -1 : 1
+      if (a.k[0] !== b.k[0]) return a.k[0] < b.k[0] ? 1 : -1
+      if (a.k[1] !== b.k[1]) return a.k[1] < b.k[1] ? 1 : -1
+      return a.i - b.i
+    })
+    .map(x => x.item)
+}
+// Education has one date (graduation)
+export const sortEducationNewestFirst = (items) => sortNewestFirst(items, { end: 'graduation_date', start: 'graduation_date', current: '_none' })
